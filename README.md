@@ -13,10 +13,10 @@
 | `eigen.html` | 선형대수 | 2×2 고유값·고유벡터, 단위원→타원 변환, 고유방향 정렬 감지, 복소 고유값 |
 | `gauss.html` | 전자장 | 가우스 법칙 — 점·선·평면·구 대칭, 가우스면 조작, 풀이 과정 |
 | `pipeline.html` | 컴퓨터구조 | 5단 파이프라인 RAW 해저드, 스톨 버블, 포워딩 ON/OFF, CPI |
-| `mosfet.html` | 반도체소자 | 컷오프/선형/포화 판정, 출력·전달 특성, 채널 에너지(핀치오프), g_m·r_o |
+| `mosfet.html` | 반도체소자 | 컷오프/선형/포화 판정, 출력·전달 특성, 채널 에너지(핀치오프), g_m·r_o, 소신호 하이브리드-π(g_m·g_mb·r_o)와 공통 소스 증폭기 이득 A_v |
 | `mos-cap.html` | 반도체소자 | 축적/평탄/공핍/반전 판정, MOS C-V, 게이트–산화막 개략 |
 | `schottky-band.html` | 반도체소자 | Schottky 밴드 다이어그램 (평형/역바이어스) |
-| `pmos-cmos.html` | 반도체소자 | p채널 MOSFET · CMOS 인버터 VTC와 스위칭 문턱 |
+| `pmos-cmos.html` | 반도체소자 | p채널 MOSFET · CMOS 인버터 VTC와 스위칭 문턱 (β = k′·W/L 로 두 패널 통일) |
 | `three-phase.html` | 회로이론 | Y-Y·Y-Δ·Δ-Y·Δ-Δ, 평형/불평형, 4선식/3선식, 페이저도, 풀이 과정 |
 | `circuit-editor.html` | 회로이론 | 회로를 직접 그리고 테브난/노턴 등가 구하기 (교류 복소 임피던스 포함) |
 | `thevenin.html` | 회로이론 | 값 편집형 테브난/노턴 단계 확인 |
@@ -27,13 +27,13 @@
 
 각 도구는 Python 스크립트로 독립 계산한 값과 대조했습니다.
 
-- `verify_mosfet.py` — 4개 동작점, 경계 연속성, g_m·r_o 수치미분
+- `verify_mosfet.py` — 4개 동작점, 경계 연속성, g_m·r_o 수치미분, g_mb 수치미분, 부하선 미분으로 구한 A_v 대조
 - `verify_mosc.py` — MOS-C 7개 항목
 - `verify_tyu91.py` — 교재 Schottky 예제 6개 값 + 불변식 5개
 - `verify_3phase.py` — 4가지 결선 기준값
 - `verify_thevenin.py` — 세 가지 경로로 구한 R_th 대조
 - `verify_ac_thevenin.py` — 코일·콘덴서 교류 Z_th = V_th/I_sc 대조
-- `verify_pmos_cmos.py` — pMOS·CMOS 인버터 기준값 대조
+- `verify_pmos_cmos.py` — pMOS·CMOS 인버터 기준값 대조, λ=0 닫힌식 V_M, β_n=β_p 일 때 V_M=V_DD/2
 - `verify_convolution.py` — 이산 합 vs 해석해(사다리꼴·구간별 닫힌형), 교환법칙, δ 항등식, 격자 1차 수렴
 - `verify_eigen.py` — 특성다항식 잔차, ‖Av−λv‖, Vieta, 거듭제곱법, 복소 회전각
 - `verify_gauss.py` — 구면 플럭스 직접 적분 = Q/ε₀, 껍질 상쇄, 몬테카를로 Q_enc, 선·평면 쿨롱 합 대조

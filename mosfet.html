@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MOSFET 동작 영역 · I-V · 채널 밴드</title>
+<title>MOSFET 동작 영역 · I-V · 채널 밴드 · 소신호</title>
 <style>
   :root{ --bg:#0f1216; --panel:#161b22; --line:#2a323d; --txt:#e6edf3; --dim:#9aa7b4;
          --acc:#58a6ff; --warn:#f0883e; --ok:#3fb950; --red:#f85149; --pur:#bc8cff; --wire:#8b949e; --ec:#58a6ff; }
@@ -36,6 +36,8 @@
   .ok{color:var(--ok)} .bad{color:var(--warn)}
   .note{font-size:12.5px;color:var(--dim);margin-top:8px}
   .note b{color:var(--txt)}
+  .stp{padding:3px 0;border-bottom:1px dashed var(--line)} .stp:last-child{border-bottom:0}
+  .stp .t{color:var(--dim);font-size:12px} .stp b{color:var(--acc)}
 </style>
 </head>
 <body>
@@ -84,6 +86,19 @@
   <div style="font-size:13px;font-weight:600;margin-bottom:8px">채널 에너지 다이어그램 (source → drain)</div>
   <div id="bandPanel"></div>
   <div class="note" id="bandNote"></div>
+</div>
+
+<div class="card" id="ssCard">
+  <div style="font-size:13px;font-weight:600;margin-bottom:8px">소신호 모델 (하이브리드-π) · 공통 소스 증폭기</div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:10px">
+    <div class="fld"><label>R_D (kΩ) · 드레인 부하</label><input id="rd" type="number" step="0.1" value="10"></div>
+    <div class="fld"><label>R_L (kΩ) · 0 = 없음</label><input id="rl" type="number" step="0.1" value="0"></div>
+  </div>
+  <div id="ssPanel"></div>
+  <div class="vals" id="ssVals" style="margin-top:10px"></div>
+  <div style="font-size:13px;font-weight:600;margin:12px 0 6px">계산 과정</div>
+  <div id="ssSteps" style="font-size:13px;line-height:1.75;font-variant-numeric:tabular-nums"></div>
+  <div class="note" id="ssNote"></div>
 </div>
 
 <div class="card">
@@ -274,6 +289,116 @@ function drawChan(p,r){
   return s;
 }
 
+
+/* ---------- 소신호 (하이브리드-π) ---------- */
+const kO=v=>isFinite(v)?(Math.abs(v)>=1e3?fmt(v/1e3,3)+' kΩ':fmt(v,2)+' Ω'):'∞';
+function par(list){ let g=0; list.forEach(r=>{ g+= (isFinite(r)&&r>0)?1/r:0; }); return g>0?1/g:Infinity; }
+function ssModel(p,r){
+  const b=beta(p);
+  const sb=Math.max(0,-p.vbs);
+  const eta = (p.vbs<=0) ? p.gam/(2*Math.sqrt(p.phi2+sb)) : 0;
+  const gm=b*r.vov*(1+p.lam*p.vds);
+  const ro=(1+p.lam*p.vds)/(p.lam*r.i);
+  const rd=(parseFloat($('rd').value)||0)*1e3;
+  const rlv=(parseFloat($('rl').value)||0)*1e3;
+  const loads=[ro]; if(rd>0) loads.push(rd); if(rlv>0) loads.push(rlv);
+  const rout=par(loads);
+  const av=-gm*rout;
+  const vddNeed=p.vds+r.i*rd;
+  return {b:b,eta:eta,gm:gm,gmb:eta*gm,ro:ro,rd:rd,rl:rlv,rout:rout,av:av,ai:gm*ro,vdd:vddNeed};
+}
+/* 독립 수치 확인: V_DD 고정, R_D 부하선에서 V_out을 풀고 V_GS를 ±h 흔들어 dV_out/dV_GS */
+function numGain(p,vdd,rd,rlv){
+  const solve=vg=>{
+    const gR=(rlv>0)?(1/rd+1/rlv):(1/rd);
+    const Vs=(rlv>0)?vdd*(1/rd)/gR:vdd;          // Thevenin of VDD-RD-RL
+    const Rs=1/gR;
+    let lo=0,hi=Vs;
+    for(let i=0;i<100;i++){ const mid=(lo+hi)/2; const cur=drain(p,vg,mid,p.vbs).i;
+      if((Vs-mid)/Rs-cur>0) lo=mid; else hi=mid; }
+    return (lo+hi)/2; };
+  const h=1e-5;
+  return (solve(p.vgs+h)-solve(p.vgs-h))/(2*h);
+}
+function renderSS(p,r){
+  const card=$('ssPanel');
+  if(r.reg!=='sat'){
+    card.innerHTML='<div class="note">소신호 증폭기 모델은 <b>포화 영역</b>에서 정의됩니다. 현재 동작점은 '+
+      (r.reg==='cut'?'컷오프':'선형')+'이므로 V_GS ≥ V_T 이고 V_DS ≥ V_ov 가 되도록 바이어스를 바꿔 주세요.</div>';
+    $('ssVals').innerHTML=''; $('ssSteps').innerHTML=''; $('ssNote').innerHTML=''; return null;
+  }
+  const s=ssModel(p,r);
+  // 회로도
+  const W=940,H=250;
+  const T=(x,y,t,c,sz,a,w)=>'<text x="'+x+'" y="'+y+'" fill="'+(c||'var(--dim)')+'" font-size="'+(sz||12)+
+    '" font-weight="'+(w||400)+'" text-anchor="'+(a||'start')+'">'+t+'</text>';
+  const L='stroke="var(--wire)" stroke-width="1.8" fill="none"';
+  const box=(x,y,w,h)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" '+L+'/>';
+  let g='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="소신호 등가회로">';
+  // 노드 G (80,70) D (…); 접지선 y=200
+  g+='<line x1="80" y1="70" x2="170" y2="70" '+L+'/>';              // G
+  g+='<circle cx="80" cy="70" r="4" fill="var(--wire)"/>'+T(60,66,'G','var(--txt)',13,'end',700);
+  g+='<line x1="170" y1="70" x2="170" y2="200" stroke="none"/>';
+  // v_gs: open between G and S
+  g+='<line x1="170" y1="70" x2="170" y2="108" '+L+'/><line x1="170" y1="132" x2="170" y2="200" '+L+'/>';
+  g+='<line x1="156" y1="108" x2="184" y2="108" '+L+'/><line x1="156" y1="132" x2="184" y2="132" '+L+'/>';
+  g+='<line x1="170" y1="120" x2="170" y2="120" '+L+'/>'+T(194,124,'v_gs','var(--pur)',13,'start',700);
+  g+=T(142,92,'∞ (입력저항)','var(--dim)',10.5,'end');
+  // ground rail
+  g+='<line x1="80" y1="200" x2="860" y2="200" '+L+'/>'+T(60,204,'S','var(--txt)',13,'end',700);
+  g+='<circle cx="80" cy="200" r="4" fill="var(--wire)"/>';
+  // D node top rail y=70 from 330 to 860
+  const xs=[360,520,680]; // g_m v_gs, r_o, R_D
+  g+='<line x1="300" y1="70" x2="860" y2="70" '+L+'/><line x1="300" y1="70" x2="300" y2="70" '+L+'/>';
+  g+='<circle cx="300" cy="70" r="4" fill="var(--wire)"/>'+T(300,54,'D','var(--txt)',13,'middle',700);
+  // dependent source g_m v_gs
+  g+='<line x1="360" y1="70" x2="360" y2="105" '+L+'/><circle cx="360" cy="135" r="30" '+L+'/><line x1="360" y1="165" x2="360" y2="200" '+L+'/>';
+  g+='<line x1="360" y1="150" x2="360" y2="120" '+L+'/><polygon points="360,114 353,128 367,128" fill="var(--wire)"/>';
+  g+=T(400,128,'g_m·v_gs','var(--ok)',12.5,'start',700)+T(400,146,eng(s.gm*1)+' A/V × v_gs','var(--dim)',10.5);
+  // r_o
+  g+='<line x1="560" y1="70" x2="560" y2="105" '+L+'/>'+box(545,105,30,60)+'<line x1="560" y1="165" x2="560" y2="200" '+L+'/>';
+  g+=T(592,132,'r_o','var(--warn)',12.5,'start',700)+T(592,150,kO(s.ro),'var(--dim)',10.5);
+  // R_D
+  g+='<line x1="700" y1="70" x2="700" y2="105" '+L+'/>'+box(685,105,30,60)+'<line x1="700" y1="165" x2="700" y2="200" '+L+'/>';
+  g+=T(732,132,'R_D','var(--acc)',12.5,'start',700)+T(732,150,s.rd>0?kO(s.rd):'없음','var(--dim)',10.5);
+  // R_L
+  if(s.rl>0){ g+='<line x1="830" y1="70" x2="830" y2="105" '+L+'/>'+box(815,105,30,60)+'<line x1="830" y1="165" x2="830" y2="200" '+L+'/>';
+    g+=T(805,132,'R_L','var(--red)',12.5,'end',700)+T(805,150,kO(s.rl),'var(--dim)',10.5,'end'); }
+  g+=T(300,232,'v_o (D–S 사이)','var(--dim)',11,'middle');
+  g+='</svg>';
+  card.innerHTML=g;
+
+  $('ssVals').innerHTML=[
+    ['g_m',eng(s.gm),'A/V',true],
+    ['r_o',kO(s.ro),'',false],
+    ['g_mb = η·g_m',eng(s.gmb),'A/V · η='+fmt(s.eta,4),false],
+    ['R_out = r_o‖R_D‖R_L',kO(s.rout),'',false],
+    ['A_v = −g_m·R_out',fmt(s.av,3),'V/V ('+fmt(20*Math.log10(Math.abs(s.av)),2)+' dB)',true],
+    ['내부 이득 g_m·r_o',fmt(s.ai,2),'V/V',false],
+    ['필요 V_DD = V_DS + I_D·R_D',s.rd>0?fmt(s.vdd,3):'—','V',false]
+  ].map(x=>'<div class="v'+(x[3]?' hi':'')+'"><div class="k">'+x[0]+'</div><div class="n">'+x[1]+
+    '</div><div class="u">'+x[2]+'</div></div>').join('');
+
+  const lamTxt=fmt(p.lam,3);
+  const steps=[
+    ['① 과구동 전압','V_ov = V_GS − V_T = '+fmt(p.vgs,3)+' − '+fmt(r.vt,4)+' = <b>'+fmt(r.vov,4)+' V</b>'],
+    ['② 바이어스 전류','I_D = ½·β·V_ov²·(1+λV_DS) = ½ × '+eng(s.b)+' × '+fmt(r.vov,4)+'² × (1+'+lamTxt+'×'+fmt(p.vds,3)+') = <b>'+eng(r.i)+' A</b>'],
+    ['③ 상호컨덕턴스','g_m = ∂I_D/∂V_GS = β·V_ov·(1+λV_DS) = '+eng(s.b)+' × '+fmt(r.vov,4)+' × '+fmt(1+p.lam*p.vds,3)+' = <b>'+eng(s.gm)+' A/V</b>'+
+       '<div class="t">교차 검산: g_m = 2·I_D/V_ov = '+eng(2*r.i/r.vov)+' A/V'+
+       (Math.abs(2*r.i/r.vov-s.gm)<1e-9*s.gm?' (일치)':' (불일치)')+'</div>'],
+    ['④ 출력저항','r_o = 1/g_ds = (1+λV_DS)/(λ·I_D) = '+fmt(1+p.lam*p.vds,3)+' / ('+lamTxt+' × '+eng(r.i)+') = <b>'+kO(s.ro)+'</b>'+
+       '<div class="t">흔히 쓰는 근사 r_o ≈ 1/(λI_D) = '+kO(1/(p.lam*r.i))+' (이 앱은 정확식 사용)</div>'],
+    ['⑤ 몸체 트랜스컨덕턴스','η = γ/(2√(2φ_F+V_SB)) = '+fmt(p.gam,3)+' / (2√('+fmt(p.phi2,3)+'+'+fmt(Math.max(0,-p.vbs),3)+')) = '+fmt(s.eta,4)+
+       ', g_mb = η·g_m = <b>'+eng(s.gmb)+' A/V</b>'+(p.vbs>0?'<div class="t">V_BS > 0 은 이 모델에서 V_T 변화를 무시(클램프)하므로 g_mb = 0</div>':'')],
+    ['⑥ 출력 노드 저항','R_out = r_o ‖ R_D'+(s.rl>0?' ‖ R_L':'')+' = <b>'+kO(s.rout)+'</b>'],
+    ['⑦ 전압 이득','A_v = v_o/v_gs = −g_m·R_out = −'+eng(s.gm)+' × '+fmt(s.rout,1)+' = <b>'+fmt(s.av,3)+' V/V</b>']
+  ];
+  $('ssSteps').innerHTML=steps.map(x=>'<div class="stp"><span class="t">'+x[0]+'</span><br>'+x[1]+'</div>').join('');
+  $('ssNote').innerHTML='1차 모델(제곱법칙 + 채널길이변조)의 값이며 C_gs·C_gd 등 <b>고주파 용량은 포함하지 않았습니다</b>. '+
+    'g_mb는 소스가 접지가 아닐 때(몸체효과) 의미가 있고, 소스 접지 증폭기에서는 v_bs = 0 이므로 이득에 들어가지 않습니다.';
+  return s;
+}
+
 /* ---------- 렌더 ---------- */
 function render(){
   const p=P();
@@ -314,6 +439,8 @@ function render(){
   $('bandPanel').innerHTML=drawChan(p,r);
   $('bandNote').innerHTML=CHAN_NOTE;
 
+  const ss=renderSS(p,r);
+
   // 검산
   const vt=vth(p,p.vbs);
   const vov=p.vgs-vt;
@@ -330,13 +457,18 @@ function render(){
       eng(gm)+' vs '+eng(gmN)],
     ['r_o 해석값 = 수치 미분', !isFinite(ro) || Math.abs(ro-roN)/ro<1e-4,
       isFinite(ro)?eng(ro)+' vs '+eng(roN):'포화 아님'],
+    ['소신호 g_m = 2·I_D/V_ov', !ss || Math.abs(ss.gm-2*r.i/r.vov)<1e-9*ss.gm, ss?eng(ss.gm):'포화 아님'],
+    ['소신호 A_v = 부하선 수치 미분(dV_out/dV_GS)', !ss || ss.rd<=0 || (function(){ const n=numGain(p,ss.vdd,ss.rd,ss.rl);
+        return Math.abs(n-ss.av)<1e-4*Math.abs(ss.av); })(), ss&&ss.rd>0?fmt(ss.av,4)+' vs '+fmt(numGain(p,ss.vdd,ss.rd,ss.rl),4):'R_D 없음'],
+    ['g_mb = −∂I_D/∂V_BS 수치 미분', !ss || p.vbs>0 || (function(){ const h=1e-6; const a=(drain(p,p.vgs,p.vds,p.vbs+h).i-drain(p,p.vgs,p.vds,p.vbs-h).i)/(2*h);
+        return Math.abs(a-ss.gmb)<1e-4*Math.max(1e-9,ss.gmb) || p.vbs===0; })(), ss?eng(ss.gmb):'포화 아님'],
     ['V_T 몸체효과: V_BS=0 → V_T0', p.vbs!==0 || Math.abs(vt-p.vt0)<1e-12, fmt(vt,4)+' V']
   ];
   $('checks').innerHTML=chk.map(c=>'<div class="chk"><span>'+c[0]+'</span><b class="'+(c[1]?'ok':'bad')+'">'+
     (c[1]?'✓ ':'! ')+c[2]+'</b></div>').join('');
 }
 
-['vgs','vds','vbs','vt0','gam','phi2','kn','wl','lam'].forEach(id=>$(id).addEventListener('input',render));
+['vgs','vds','vbs','vt0','gam','phi2','kn','wl','lam','rd','rl'].forEach(id=>$(id).addEventListener('input',render));
 render();
 </script>
 </body>

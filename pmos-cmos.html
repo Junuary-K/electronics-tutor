@@ -76,9 +76,14 @@
     <div class="fld"><label>V_in (V)</label><input id="vin" type="number" step="0.01" value="1.4884"></div>
     <div class="fld"><label>V_TN (V)</label><input id="vtn" type="number" step="0.01" value="0.70"></div>
     <div class="fld"><label>V_TP (V, 음수)</label><input id="vtp2" type="number" step="0.01" value="-0.70"></div>
-    <div class="fld"><label>k_n (µA/V²)</label><input id="kn" type="number" step="1" value="120"></div>
-    <div class="fld"><label>k_p (µA/V²)</label><input id="kp2" type="number" step="1" value="60"></div>
+    <div class="fld"><label>k_n′ (µA/V²)</label><input id="kn" type="number" step="1" value="120"></div>
+    <div class="fld"><label>(W/L)_n</label><input id="wln" type="number" step="0.1" value="1"></div>
+    <div class="fld"><label>k_p′ (µA/V²)</label><input id="kp2" type="number" step="1" value="60"></div>
+    <div class="fld"><label>(W/L)_p</label><input id="wlp2" type="number" step="0.1" value="1"></div>
+    <div class="fld"><label>λ (1/V) · CMOS</label><input id="lam2" type="number" step="0.001" value="0.020"></div>
   </div>
+  <div class="note">β_n = k_n′·(W/L)_n, β_p = k_p′·(W/L)_p 로 pMOS 패널과 같은 정의를 씁니다.
+    β_n = β_p, V_TN = |V_TP| 이면 V_M = V_DD/2 입니다.</div>
 </div>
 
 <div class="card">
@@ -128,7 +133,7 @@ function P(){
     vsg:+$('vsg').value, vsd:+$('vsd').value, vtp:+$('vtp').value,
     kp:(+$('kp').value)*1e-6*(+$('wlp').value), lam:+$('lam').value,
     vdd:+$('vdd').value, vin:+$('vin').value, vtn:+$('vtn').value, vtp2:+$('vtp2').value,
-    kn:(+$('kn').value)*1e-6, kp2:(+$('kp2').value)*1e-6
+    kn:(+$('kn').value)*1e-6*(+$('wln').value), kp2:(+$('kp2').value)*1e-6*(+$('wlp2').value), lam2:+$('lam2').value
   };
 }
 
@@ -186,7 +191,7 @@ function voutOf(p,vin){
   const vdd=p.vdd, vtn=p.vtn, vtp=p.vtp2;
   if(vin<=vtn) return vdd;
   if((vdd-vin)<=Math.abs(vtp)) return 0;
-  const g=v=>nId(vin,v,vtn,p.kn,p.lam)-pId(vdd-vin,vdd-v,vtp,p.kp2,p.lam);
+  const g=v=>nId(vin,v,vtn,p.kn,p.lam2)-pId(vdd-vin,vdd-v,vtp,p.kp2,p.lam2);
   let lo=0, hi=vdd;
   for(let i=0;i<80;i++){ const m=(lo+hi)/2; if(g(m)<0) lo=m; else hi=m; }
   return (lo+hi)/2;
@@ -260,8 +265,8 @@ function render(){
   // CMOS
   const vout=voutOf(p,p.vin);
   const vm=vM(p);
-  const iN=nId(p.vin,vout,p.vtn,p.kn,p.lam);
-  const iP=pId(p.vdd-p.vin,p.vdd-vout,p.vtp2,p.kp2,p.lam);
+  const iN=nId(p.vin,vout,p.vtn,p.kn,p.lam2);
+  const iP=pId(p.vdd-p.vin,p.vdd-vout,p.vtp2,p.kp2,p.lam2);
   const rN=nRegion(p.vin,vout,p.vtn);
   const rP=pRegion(p.vdd-p.vin,p.vdd-vout,p.vtp2);
   const regName={cut:'컷오프',tri:'선형',sat:'포화'};
@@ -270,6 +275,7 @@ function render(){
     ['V_in',fmt(p.vin,3),'V',false],
     ['V_out',fmt(vout,3),'V',true],
     ['V_M',fmt(vm,3),'V',false],
+    ['β_n / β_p',fmt(p.kn/p.kp2,3),'',false],
     ['I_DD',eng(idd),'A',false],
     ['P_static = V_DD·I_DD',eng(p.vdd*idd),'W',false],
     ['nMOS',regName[rN],'',false],
@@ -285,14 +291,14 @@ function render(){
   const chk=[
     ['V_out = V_DD at V_in = 0', Math.abs(voutOf(p,0)-p.vdd)<1e-9, fmt(voutOf(p,0),4)+' V'],
     ['V_out = 0 at V_in = V_DD', Math.abs(voutOf(p,p.vdd))<1e-9, fmt(voutOf(p,p.vdd),4)+' V'],
-    ['V_out(V_M) = V_M', Math.abs(voutOf(p,vm)-vm)<1e-6, fmt(voutOf(p,vm),4)+' vs '+fmt(vm,4)],
+    ['V_out(V_M) = V_M'+(p.lam2===0?' (λ=0: V_M에서 수직 전이라 생략)':''), p.lam2===0 || Math.abs(voutOf(p,vm)-vm)<1e-6, p.lam2===0?'—':fmt(voutOf(p,vm),4)+' vs '+fmt(vm,4)],
     ['전류 평형 I_n = I_p', Math.abs(iN-iP)<1e-9*Math.max(1,iN), eng(iN)+' vs '+eng(iP)]
   ];
   $('checks').innerHTML=chk.map(c=>'<div class="chk"><span>'+c[0]+'</span><b class="'+(c[1]?'ok':'bad')+'">'+
     (c[1]?'✓ ':'! ')+c[2]+'</b></div>').join('');
 }
 
-['vsg','vsd','vtp','kp','wlp','lam','vdd','vin','vtn','vtp2','kn','kp2'].forEach(id=>$(id).addEventListener('input',render));
+['vsg','vsd','vtp','kp','wlp','lam','vdd','vin','vtn','vtp2','kn','wln','kp2','wlp2','lam2'].forEach(id=>$(id).addEventListener('input',render));
 render();
 </script>
 </body>

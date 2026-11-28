@@ -86,6 +86,52 @@ check("V_T(V_BS=-1) from gamma law", vth(-1.0),
       VT0 + gamma * ((0.6 + 1.0) ** 0.5 - 0.6 ** 0.5))
 check("V_T(V_BS=0) == V_T0", vth(0.0), VT0)
 
+# ---------------------------------------------------------------------------
+# hybrid-pi small-signal model (app panel 'small-signal'), common-source amp
+# ---------------------------------------------------------------------------
+print()
+print("  hybrid-pi / common-source amplifier (V_GS=2.0, V_DS=2.0, R_D=10k):")
+RD = 10e3
+gm0 = gm_analytic
+ro0 = ro_analytic
+
+# (1) g_m = 2*I_D/V_ov  (exact identity for I_D = 1/2*beta*Vov^2*(1+lam*Vds))
+check("g_m = 2*I_D/V_ov", gm0, 2 * i0 / vov0, 1e-12)
+
+# (2) g_mb = eta*g_m with eta = gamma/(2*sqrt(2phiF+V_SB)), vs numeric dI_D/dV_BS
+for vbs0 in (-0.5, -1.0, -2.0):
+    i_, _, vt_, vov_ = idrain(2.0, 2.0, vbs0)
+    gm_ = b * vov_ * (1 + lam * 2.0)
+    eta = gamma / (2 * (phi2 + (-vbs0)) ** 0.5)
+    hb = 1e-6
+    gmb_num = (idrain(2.0, 2.0, vbs0 + hb)[0] - idrain(2.0, 2.0, vbs0 - hb)[0]) / (2 * hb)
+    check("g_mb analytic vs numeric (V_BS=%.1f)" % vbs0, eta * gm_, gmb_num, 1e-5)
+
+# (3) A_v: solve the DC load line V_out = V_DD - I_D*R_D with V_DD = V_DS + I_D*R_D,
+#     then differentiate V_out wrt V_GS numerically (independent of the formula)
+VDD_need = 2.0 + i0 * RD
+
+
+def vout_loadline(vgs):
+    lo, hi = 0.0, VDD_need
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if (VDD_need - mid) / RD - idrain(vgs, mid)[0] > 0:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+check("load-line Q point V_out = V_DS", vout_loadline(2.0), 2.0, 1e-9)
+hg = 1e-5
+av_num = (vout_loadline(2.0 + hg) - vout_loadline(2.0 - hg)) / (2 * hg)
+rout = 1.0 / (1.0 / ro0 + 1.0 / RD)
+av_formula = -gm0 * rout
+check("A_v = -g_m*(r_o||R_D) vs load-line derivative", av_formula, av_num, 1e-6)
+print("     V_DD needed = %.4f V,  R_out = %.3f kohm,  A_v = %.4f V/V (%.2f dB),  g_m*r_o = %.2f"
+      % (VDD_need, rout / 1e3, av_formula, 20 * __import__('math').log10(abs(av_formula)), gm0 * ro0))
+
 print()
 print("=" * 74)
 print("RESULT:", "ALL PASS" if not fail else "FAIL: " + ", ".join(fail))
