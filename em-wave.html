@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>평면파의 경계면 반사·투과 — Γ, τ, 정재파</title>
+<style>
+  :root{ --bg:#0f1216; --panel:#161b22; --line:#2a323d; --txt:#e6edf3; --dim:#9aa7b4;
+         --acc:#58a6ff; --warn:#f0883e; --ok:#3fb950; --red:#f85149; --pur:#bc8cff; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+       padding:16px 14px 40px;-webkit-text-size-adjust:100%}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .ttl{font-size:13px;font-weight:600;margin-bottom:8px}
+  .grid{display:grid;gap:9px}
+  .fld{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+  .fld label{display:block;font-size:11px;color:var(--dim);margin-bottom:2px}
+  .fld input{width:100%;background:transparent;border:0;color:var(--txt);font:inherit;font-size:14px;outline:none;padding:0}
+  .fld input[type=range]{accent-color:var(--acc)}
+  .presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+  button{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:999px;
+         padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.on{border-color:var(--acc);color:var(--acc)}
+  .vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:9px}
+  .v{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+  .v .k{font-size:11px;color:var(--dim)} .v .n{font-size:16px;font-variant-numeric:tabular-nums}
+  .v .u{font-size:11px;color:var(--dim)}
+  .v.hi{border-color:var(--acc)}
+  .pill{font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);
+        display:inline-block;margin-bottom:8px}
+  .chk{font-size:12.5px;display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .ok{color:var(--ok)} .bad{color:var(--warn)}
+  .note{font-size:12.5px;color:var(--dim);margin-top:8px}
+  .note b{color:var(--txt)}
+  svg{width:100%;height:auto;display:block;background:var(--bg);border-radius:8px}
+  .steps{font-size:12.5px;color:var(--dim);line-height:1.9;margin-top:6px}
+  .steps b{color:var(--txt)}
+  .ctl{display:grid;grid-template-columns:auto 1fr 70px;gap:10px;align-items:center;margin-top:8px}
+  .legend{font-size:12px;color:var(--dim);margin-top:6px}
+  .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 4px 0 10px;border-radius:2px}
+</style>
+</head>
+<body>
+
+<h1>평면파의 경계면 반사·투과 (수직입사)</h1>
+<div class="sub">전자장 · 경계조건 E_t, H_t 연속 → Γ, τ → 정재파비(SWR)와 전력 R + T = 1</div>
+
+<div class="card">
+  <div class="presets" id="presets"></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+    <div class="fld"><label>매질 1 ε_r1 (입사 쪽)</label><input id="e1" type="number" min="1" max="100" step="any" value="1"></div>
+    <div class="fld"><label>매질 1 μ_r1</label><input id="m1" type="number" min="1" max="100" step="any" value="1"></div>
+    <div class="fld"><label>매질 2 ε_r2 (투과 쪽)</label><input id="e2" type="number" min="1" max="100" step="any" value="4"></div>
+    <div class="fld"><label>매질 2 μ_r2</label><input id="m2" type="number" min="1" max="100" step="any" value="1"></div>
+    <div class="fld"><label>주파수 f (GHz)</label><input id="f" type="number" min="0.01" max="100" step="any" value="1"></div>
+  </div>
+  <div class="note">입사파 진폭은 E_i = 1 로 정규화. ε_r, μ_r는 1~100 범위, 무손실 유전체를 가정합니다.</div>
+</div>
+
+<div class="card"><div id="status"></div><div class="vals" id="vals"></div></div>
+
+<div class="card">
+  <div class="ttl">순간 전계 E(z, t) — 매질 1(z&lt;0)에서는 입사파 + 반사파, 매질 2(z&gt;0)에서는 투과파</div>
+  <svg id="wave" viewBox="0 0 940 310"></svg>
+  <div class="legend"><i style="background:#58a6ff"></i>입사파<i style="background:#f0883e"></i>반사파<i style="background:#3fb950"></i>합성(전체) 전계</div>
+  <div class="ctl">
+    <button id="play">▶ 재생</button>
+    <input id="ph" type="range" min="0" max="360" step="1" value="0">
+    <span id="phv" style="font-size:12.5px;color:var(--dim)">ωt = 0°</span>
+  </div>
+  <div class="note">가로축은 두 매질 모두 같은 실제 길이(cm 등)입니다. 파장이 매질마다 다르게 보이는 것이 정상입니다(λ = v/f).</div>
+</div>
+
+<div class="card">
+  <div class="ttl">정재파 포락선 |E(z)| — 시간이 흘러도 변하지 않는 진폭 분포</div>
+  <svg id="env" viewBox="0 0 940 230"></svg>
+</div>
+
+<div class="card">
+  <div class="ttl">풀이 과정</div>
+  <div class="steps" id="steps"></div>
+</div>
+
+<div class="card">
+  <div class="ttl">검산</div>
+  <div id="checks"></div>
+</div>
+
+<div class="card">
+  <div class="note" style="margin-top:0">
+    <b>모델의 한계:</b> 수직입사 · 경계면 1개 · 무손실 매질만 다룹니다. 사입사(스넬·프레넬, 브루스터각), 도체(손실 σ),
+    다층(λ/4 정합층)은 포함하지 않습니다. 굴절률 n이 아니라 <b>파동임피던스 η = √(μ/ε)</b> 차이가 반사를 결정합니다
+    (η가 같으면 n이 달라도 Γ = 0).
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const EPS0=8.8541878128e-12, MU0=1.25663706212e-6, C0=1/Math.sqrt(MU0*EPS0);
+
+/* ---------- 입력 (범위 밖/비정상 값은 안으로 당김) ---------- */
+function num(id,lo,hi,def){let v=parseFloat($(id).value); if(!isFinite(v)) v=def; return Math.min(hi,Math.max(lo,v));}
+function P(){return {e1:num('e1',1,100,1), m1:num('m1',1,100,1), e2:num('e2',1,100,4), m2:num('m2',1,100,1),
+                     f:num('f',0.01,100,1)*1e9};}
+
+/* ---------- 물리 (verify_em_wave.py와 같은 식) ---------- */
+function medium(e,m,f){
+  const eta=Math.sqrt(MU0*m/(EPS0*e)), v=C0/Math.sqrt(e*m), lam=v/f;
+  return {eta,v,lam,beta:2*Math.PI/lam,n:Math.sqrt(e*m)};
+}
+function solve(p){
+  const a=medium(p.e1,p.m1,p.f), b=medium(p.e2,p.m2,p.f);
+  const G=(b.eta-a.eta)/(b.eta+a.eta), T=2*b.eta/(b.eta+a.eta);
+  const swr=(1+Math.abs(G))/(1-Math.abs(G));
+  return {a,b,G,T,swr,R:G*G,Tp:(a.eta/b.eta)*T*T};
+}
+/* 전계 (Ei=1). z<0: 입사+반사, z>0: 투과.  φ = ωt */
+const Ei_=(s,z,ph)=>Math.cos(ph-s.a.beta*z);
+const Er_=(s,z,ph)=>s.G*Math.cos(ph+s.a.beta*z);
+const Et_=(s,z,ph)=>s.T*Math.cos(ph-s.b.beta*z);
+const Ez=(s,z,ph)=>z<=0?Ei_(s,z,ph)+Er_(s,z,ph):Et_(s,z,ph);
+const Hz=(s,z,ph)=>z<=0?(Ei_(s,z,ph)-Er_(s,z,ph))/s.a.eta:Et_(s,z,ph)/s.b.eta;
+
+/* ---------- 표시 형식 ---------- */
+const fx=(v,d)=>{d=(d===undefined)?3:d; return (Math.abs(v)<5e-10?0:v).toFixed(d);};
+const sg=(v,d)=>{d=(d===undefined)?4:d; const t=(Math.abs(v)<5e-10?0:v).toFixed(d); return (v>0&&Math.abs(v)>=5e-10)?'+'+t:t;};
+function len(m){const a=Math.abs(m); if(a>=1) return m.toFixed(3)+' m'; if(a>=0.01) return (m*100).toFixed(2)+' cm'; return (m*1000).toFixed(2)+' mm';}
+function swrTxt(x){return x>=1000?x.toFixed(0):x.toFixed(3);}
+
+/* ---------- SVG ---------- */
+function mk(tag,attrs){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
+function label(s,x,y,t,color,anchor,size){
+  const e=mk('text',{x,y,fill:color||'#9aa7b4','font-size':size||12,'text-anchor':anchor||'start'});e.textContent=t;s.appendChild(e);}
+const X0=60, X1=920, XM=(X0+X1)/2;
+
+let S=null, W=0;   /* 현재 해(解)와 창 반폭 (m) */
+function windowHalf(s){
+  const lmax=Math.max(s.a.lam,s.b.lam), lmin=Math.min(s.a.lam,s.b.lam);
+  return Math.min(1.5*lmax, 25*lmin);
+}
+function niceStep(range,count){
+  const raw=range/count, p=Math.pow(10,Math.floor(Math.log10(raw))), r=raw/p;
+  return (r<1.5?1:r<3.5?2:r<7.5?5:10)*p;
+}
+function axis(s,y,unit){
+  const half=W/unit, st=niceStep(half,4);          /* 표시 단위(cm 등)로 환산한 창 반폭 */
+  for(let t=-Math.floor(half/st)*st;t<=half+1e-9;t+=st){
+    const x=XM+(t/half)*(XM-X0);
+    s.appendChild(mk('line',{x1:x,y1:y-4,x2:x,y2:y+4,stroke:'#2a323d'}));
+    label(s,x,y+17,(Math.abs(t)<1e-9?'0':+t.toFixed(3)),'#9aa7b4','middle',11);
+  }
+}
+function unitOf(){return W>=1?[1,'m']:W>=0.01?[0.01,'cm']:[0.001,'mm'];}
+
+function drawWave(ph){
+  const s=$('wave'); s.innerHTML='';
+  const Yc=165, ky=118/2.1, N=1200;
+  const zx=z=>XM+(z/W)*(XM-X0), yv=v=>Yc-v*ky;
+  /* 매질 배경 */
+  s.appendChild(mk('rect',{x:X0,y:14,width:XM-X0,height:Yc*2-28,fill:'rgba(88,166,255,.06)'}));
+  s.appendChild(mk('rect',{x:XM,y:14,width:X1-XM,height:Yc*2-28,fill:'rgba(240,136,62,.07)'}));
+  s.appendChild(mk('line',{x1:X0,y1:Yc,x2:X1,y2:Yc,stroke:'#2a323d'}));
+  for(const v of [1,-1]){
+    s.appendChild(mk('line',{x1:X0,y1:yv(v),x2:X1,y2:yv(v),stroke:'#2a323d','stroke-dasharray':'2 5'}));
+    label(s,X0-6,yv(v)+4,(v>0?'+1':'−1'),'#9aa7b4','end',11);
+  }
+  label(s,X0-6,Yc+4,'0','#9aa7b4','end',11);
+  /* 곡선 */
+  const path=(f,z0,z1)=>{let d='';for(let i=0;i<=N/2;i++){const z=z0+(z1-z0)*i/(N/2);
+      d+=(i?'L':'M')+zx(z).toFixed(1)+' '+yv(f(z)).toFixed(1);}return d;};
+  s.appendChild(mk('path',{d:path(z=>Ei_(S,z,ph),-W,0),fill:'none',stroke:'#58a6ff','stroke-width':1.4,opacity:.85}));
+  s.appendChild(mk('path',{d:path(z=>Er_(S,z,ph),-W,0),fill:'none',stroke:'#f0883e','stroke-width':1.4,opacity:.85}));
+  s.appendChild(mk('path',{d:path(z=>Ez(S,z,ph),-W,0),fill:'none',stroke:'#3fb950','stroke-width':2.6}));
+  s.appendChild(mk('path',{d:path(z=>Ez(S,z,ph),0,W),fill:'none',stroke:'#3fb950','stroke-width':2.6}));
+  /* 경계 */
+  s.appendChild(mk('line',{x1:XM,y1:14,x2:XM,y2:Yc*2-28,stroke:'#e6edf3','stroke-width':1.2,'stroke-dasharray':'6 4'}));
+  const p=P();
+  label(s,X0+8,30,'매질 1  ε_r='+fx(p.e1,2)+' μ_r='+fx(p.m1,2)+'  η₁='+fx(S.a.eta,1)+' Ω','#58a6ff');
+  label(s,X1-8,30,'매질 2  ε_r='+fx(p.e2,2)+' μ_r='+fx(p.m2,2)+'  η₂='+fx(S.b.eta,1)+' Ω','#f0883e','end');
+  label(s,XM+6,Yc*2-34,'z = 0','#e6edf3');
+  const [u,un]=unitOf(); axis(s,Yc*2-20,u);
+  label(s,X1,Yc*2-4,'z ('+un+')','#9aa7b4','end');
+  /* 경계에서 E 연속 표시 */
+  const e0=Ez(S,0,ph);
+  s.appendChild(mk('circle',{cx:XM,cy:yv(e0),r:5,fill:'#e6edf3'}));
+  label(s,XM+9,yv(e0)-8,'E(0,t) = '+sg(e0,3),'#e6edf3');
+}
+
+function drawEnv(){
+  const s=$('env'); s.innerHTML='';
+  const Y0=190, ky=150/2.1, N=900;
+  const zx=z=>XM+(z/W)*(XM-X0), yv=v=>Y0-v*ky;
+  const G=S.G, aG=Math.abs(G), b1=S.a.beta;
+  s.appendChild(mk('rect',{x:X0,y:14,width:XM-X0,height:Y0-14,fill:'rgba(88,166,255,.06)'}));
+  s.appendChild(mk('rect',{x:XM,y:14,width:X1-XM,height:Y0-14,fill:'rgba(240,136,62,.07)'}));
+  s.appendChild(mk('line',{x1:X0,y1:Y0,x2:X1,y2:Y0,stroke:'#2a323d'}));
+  /* 기준선: 1, 1+|Γ|, 1−|Γ| */
+  const gl=(v,txt,col)=>{s.appendChild(mk('line',{x1:X0,y1:yv(v),x2:XM,y2:yv(v),stroke:col,'stroke-dasharray':'4 4',opacity:.8}));
+                         label(s,X0-6,yv(v)+4,txt,col,'end',11);};
+  gl(1+aG,fx(1+aG,2),'#3fb950'); gl(1,'1','#9aa7b4'); if(aG>1e-9) gl(1-aG,fx(1-aG,2),'#f85149');
+  label(s,X0+8,28,'|E|max = 1+|Γ|  →  녹색   |E|min = 1−|Γ|  →  적색','#9aa7b4',null,11);
+  let d='';
+  for(let i=0;i<=N;i++){const z=-W+W*i/N;
+    d+=(i?'L':'M')+zx(z).toFixed(1)+' '+yv(Math.sqrt(Math.max(0,1+G*G+2*G*Math.cos(2*b1*z)))).toFixed(1);}
+  s.appendChild(mk('path',{d,fill:'none',stroke:'#58a6ff','stroke-width':2.4}));
+  s.appendChild(mk('line',{x1:XM,y1:yv(Math.abs(S.T)),x2:X1,y2:yv(Math.abs(S.T)),stroke:'#f0883e','stroke-width':2.4}));
+  label(s,X1-8,yv(Math.abs(S.T))-8,'|τ| = '+fx(Math.abs(S.T),3)+' (투과파는 정재파 없음)','#f0883e','end');
+  s.appendChild(mk('line',{x1:XM,y1:14,x2:XM,y2:Y0,stroke:'#e6edf3','stroke-width':1.2,'stroke-dasharray':'6 4'}));
+  /* 경계에서 첫 극값 표시 */
+  if(aG>1e-9){
+    const dq=S.a.lam/4, xq=zx(-dq), env=z=>Math.sqrt(1+G*G+2*G*Math.cos(2*b1*z));
+    s.appendChild(mk('circle',{cx:zx(0),cy:yv(env(0)),r:5,fill:G>0?'#3fb950':'#f85149'}));
+    s.appendChild(mk('circle',{cx:xq,cy:yv(env(-dq)),r:5,fill:G>0?'#f85149':'#3fb950'}));
+    if(dq<W) label(s,xq,Y0+14,'λ₁/4','#9aa7b4','middle',11);
+  }
+  const [u,un]=unitOf(); axis(s,Y0+6,u);
+  label(s,X1,Y0+36,'z ('+un+')','#9aa7b4','end');
+}
+
+/* ---------- 계산·표시 ---------- */
+function update(){
+  const p=P(); S=solve(p); W=windowHalf(S);
+  const {a,b,G,T}=S;
+  let head;
+  if(Math.abs(G)<1e-9)
+    head='Γ = 0 → 정합(η₁ = η₂): 반사 없음. 굴절률(n₁='+fx(a.n,2)+', n₂='+fx(b.n,2)+')이 달라도 반사는 η가 정한다';
+  else if(G<0)
+    head='η₂ < η₁ → Γ < 0: 반사파 E가 경계에서 위상 180° 반전 → 경계는 |E| 최소(1−|Γ|), 첫 최대는 λ₁/4';
+  else
+    head='η₂ > η₁ → Γ > 0: 반사파 위상 유지 → 경계는 |E| 최대(1+|Γ|), 첫 최소는 λ₁/4';
+  $('status').innerHTML='<span class="pill">'+head+'</span>';
+
+  $('vals').innerHTML=
+    '<div class="v hi"><div class="k">반사계수 Γ</div><div class="n">'+sg(G,4)+'</div><div class="u">E_r/E_i</div></div>'+
+    '<div class="v hi"><div class="k">투과계수 τ</div><div class="n">'+fx(T,4)+'</div><div class="u">E_t/E_i = 1+Γ</div></div>'+
+    '<div class="v"><div class="k">정재파비 SWR</div><div class="n">'+(Math.abs(G)<1e-9?'1.000':swrTxt(S.swr))+'</div><div class="u">(1+|Γ|)/(1−|Γ|)</div></div>'+
+    '<div class="v"><div class="k">반사 전력 R = Γ²</div><div class="n">'+fx(S.R*100,2)+'</div><div class="u">%</div></div>'+
+    '<div class="v"><div class="k">투과 전력 T</div><div class="n">'+fx(S.Tp*100,2)+'</div><div class="u">% (R+T=100)</div></div>'+
+    '<div class="v"><div class="k">η₁ → η₂</div><div class="n" style="font-size:14px">'+fx(a.eta,1)+' → '+fx(b.eta,1)+'</div><div class="u">Ω</div></div>'+
+    '<div class="v" style="grid-column:span 2"><div class="k">λ₁ / λ₂</div><div class="n" style="font-size:14px">'+len(a.lam)+' / '+len(b.lam)+'</div><div class="u">v/f</div></div>';
+
+  drawWave(phase*Math.PI/180); drawEnv();
+  buildSteps(p); buildChecks();
+}
+
+function buildSteps(p){
+  const {a,b,G,T}=S, aG=Math.abs(G), dq=a.lam/4;
+  let pos;
+  if(aG<1e-9) pos='정재파 없음 (진행파만 존재)';
+  else if(G>0) pos='경계(d=0)에서 |E| 최대 = <b>'+fx(1+aG,4)+'</b>, 첫 최소 = <b>'+fx(1-aG,4)+'</b> 는 d = λ₁/4 = <b>'+len(dq)+'</b>';
+  else pos='경계(d=0)에서 |E| 최소 = <b>'+fx(1-aG,4)+'</b>, 첫 최대 = <b>'+fx(1+aG,4)+'</b> 는 d = λ₁/4 = <b>'+len(dq)+'</b>';
+  $('steps').innerHTML=
+    '① 파동임피던스 η = √(μ/ε) = η₀√(μ_r/ε_r), η₀ = √(μ₀/ε₀) = <b>'+fx(Math.sqrt(MU0/EPS0),2)+'</b> Ω<br>'+
+    '&nbsp;&nbsp;&nbsp;η₁ = <b>'+fx(a.eta,3)+'</b> Ω, η₂ = <b>'+fx(b.eta,3)+'</b> Ω<br>'+
+    '② 속도·파장: v = c/√(ε_rμ_r), λ = v/f<br>'+
+    '&nbsp;&nbsp;&nbsp;λ₁ = <b>'+len(a.lam)+'</b> (n₁ = '+fx(a.n,3)+'), λ₂ = <b>'+len(b.lam)+'</b> (n₂ = '+fx(b.n,3)+')<br>'+
+    '③ 경계조건 (z=0): 접선 E 연속 → <b>1 + Γ = τ</b>, 접선 H 연속 → <b>(1 − Γ)/η₁ = τ/η₂</b><br>'+
+    '④ 연립해: Γ = (η₂−η₁)/(η₂+η₁) = ('+fx(b.eta,2)+' − '+fx(a.eta,2)+')/('+fx(b.eta,2)+' + '+fx(a.eta,2)+') = <b>'+sg(G,4)+'</b><br>'+
+    '&nbsp;&nbsp;&nbsp;τ = 2η₂/(η₂+η₁) = <b>'+fx(T,4)+'</b> = 1 + Γ = '+fx(1+G,4)+
+    (T>1?' &nbsp;(τ &gt; 1 이어도 T &lt; 1: 전력은 E²/η 이므로 η가 클수록 같은 E에 전력이 작다)':'')+'<br>'+
+    '⑤ 전력: R = Γ² = <b>'+fx(S.R,4)+'</b>, T = (η₁/η₂)τ² = <b>'+fx(S.Tp,4)+'</b>, R + T = <b>'+fx(S.R+S.Tp,6)+'</b><br>'+
+    '⑥ 정재파비 SWR = (1+|Γ|)/(1−|Γ|) = <b>'+(aG<1e-9?'1':swrTxt(S.swr))+'</b><br>'+
+    '&nbsp;&nbsp;&nbsp;'+pos;
+}
+
+function buildChecks(){
+  const rows=[]; let all=true;
+  const add=(k,v,ok)=>{rows.push([k,v,ok]); all=all&&ok;};
+  /* 1. E_t, H_t 연속 — 여러 위상에서 z=0^- 와 z=0^+ 비교 */
+  let eE=0,eH=0;
+  for(const ph of [0,0.7,1.9,3.1,4.4,5.8]){
+    const E1=Ei_(S,0,ph)+Er_(S,0,ph), E2=Et_(S,0,ph);
+    const H1=(Ei_(S,0,ph)-Er_(S,0,ph))/S.a.eta, H2=Et_(S,0,ph)/S.b.eta;
+    eE=Math.max(eE,Math.abs(E1-E2)); eH=Math.max(eH,Math.abs(H1-H2)*S.a.eta);
+  }
+  add('E_t 연속 (z=0⁻ vs 0⁺, 6개 위상)','최대 오차 '+eE.toExponential(1),eE<1e-12);
+  add('H_t 연속 (같은 방법, ×η₁로 규격화)','최대 오차 '+eH.toExponential(1),eH<1e-12);
+  /* 2. 전력: 포인팅 벡터를 시간 평균으로 직접 적분 (닫힌형 R, T와 독립) */
+  const NT=720; let si=0,sr=0,st=0;
+  for(let k=0;k<NT;k++){const ph=2*Math.PI*(k+0.5)/NT;
+    si+=Ei_(S,-0.05,ph)*Ei_(S,-0.05,ph)/S.a.eta;
+    sr+=Er_(S,-0.05,ph)*Er_(S,-0.05,ph)/S.a.eta;
+    st+=Et_(S,0.05,ph)*Et_(S,0.05,ph)/S.b.eta;}
+  const Rn=sr/si, Tn=st/si, e2=Math.abs(Rn+Tn-1);
+  add('시간적분 R+T = 1 (S=⟨E·H⟩ 수치평균)','R='+fx(Rn,4)+' T='+fx(Tn,4)+' 합 오차 '+e2.toExponential(1),e2<1e-9&&Math.abs(Rn-S.R)<1e-9);
+  /* 3. 정재파비: 시간 영역 전계를 스캔해 포락선의 최대·최소 측정 */
+  let mx=0,mn=1e9; const NZ=400,NP=120;
+  for(let i=0;i<=NZ;i++){const z=-S.a.lam*i/NZ; let m=0;
+    for(let j=0;j<NP;j++){const ph=2*Math.PI*j/NP; m=Math.max(m,Math.abs(Ez(S,z,ph)));}
+    mx=Math.max(mx,m); mn=Math.min(mn,m);}
+  const sw=mx/mn, ok3=Math.abs(sw-S.swr)/S.swr<5e-3;
+  add('SWR 측정 (λ₁ 구간 시간영역 스캔)','측정 '+swrTxt(sw)+' vs 식 '+swrTxt(S.swr),ok3);
+  /* 4. 상반성 */
+  const r=solve({e1:P().e2,m1:P().m2,e2:P().e1,m2:P().m1,f:P().f});
+  const ok4=Math.abs(r.G+S.G)<1e-12&&Math.abs(r.T*S.T-(1-S.G*S.G))<1e-12;
+  add('역방향 입사: Γ₂₁ = −Γ₁₂, τ₁₂τ₂₁ = 1−Γ²','Γ₂₁ = '+sg(r.G,4)+', τ₁₂τ₂₁ = '+fx(r.T*S.T,4),ok4);
+
+  let h=''; for(const [k,v,ok] of rows)
+    h+='<div class="chk"><span>'+k+'</span><span class="'+(ok?'ok':'bad')+'">'+v+(ok?' ✓ PASS':' ✗ FAIL')+'</span></div>';
+  h+='<div class="chk"><span><b>RESULT</b></span><span class="'+(all?'ok':'bad')+'" id="result">'+(all?'ALL PASS':'FAIL')+'</span></div>';
+  $('checks').innerHTML=h;
+}
+
+/* ---------- 프리셋 ---------- */
+const PRESETS=[
+  ['공기 → 유리(ε_r=4)',[1,1,4,1]],
+  ['유리 → 공기',[4,1,1,1]],
+  ['공기 → 물(ε_r=81)',[1,1,81,1]],
+  ['공기 → 고투자율(μ_r=9)',[1,1,1,9]],
+  ['정합: n≠1 이지만 η₁=η₂',[1,1,4,4]]
+];
+PRESETS.forEach((pr,i)=>{
+  const b=document.createElement('button'); b.textContent=pr[0]; b.dataset.i=i;
+  b.onclick=()=>{['e1','m1','e2','m2'].forEach((id,k)=>$(id).value=pr[1][k]); mark(i); update();};
+  $('presets').appendChild(b);
+});
+function mark(i){[...$('presets').children].forEach((b,k)=>b.classList.toggle('on',k===i));}
+
+['e1','m1','e2','m2','f'].forEach(id=>{
+  $(id).oninput=()=>{mark(-1);update();};
+  $(id).onchange=()=>{const p=P(); $('e1').value=p.e1;$('m1').value=p.m1;$('e2').value=p.e2;$('m2').value=p.m2;$('f').value=p.f/1e9;update();};
+});
+
+/* ---------- 위상 슬라이더 · 재생 ---------- */
+let playing=false,last=0,phase=0;     /* phase: 실수 각도(deg), 슬라이더는 반올림 표시만 */
+function setPh(deg){phase=((deg%360)+360)%360; $('ph').value=Math.round(phase); $('phv').textContent='ωt = '+Math.round(phase)+'°'; drawWave(phase*Math.PI/180);}
+$('ph').oninput=()=>setPh(parseFloat($('ph').value));
+function tick(t){
+  if(!playing) return;
+  const dt=last?Math.min((t-last)/1000,0.1):0; last=t;
+  setPh(phase+dt*90);                    /* 한 주기 4초 */
+  requestAnimationFrame(tick);
+}
+$('play').onclick=()=>{playing=!playing; $('play').textContent=playing?'⏸ 정지':'▶ 재생'; last=0; if(playing) requestAnimationFrame(tick);};
+
+mark(0); update();
+</script>
+</body>
+</html>

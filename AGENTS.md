@@ -21,6 +21,7 @@
 | `convolution.html` | 신호및시스템 | 컨볼루션 뒤집기·이동·곱하기·적분, 해석해 대조 |
 | `eigen.html` | 선형대수 | 2×2 고유값·고유벡터, 단위원→타원, 복소 고유값 |
 | `gauss.html` | 전자장 | 가우스 법칙 — 점·선·평면·구 대칭, 풀이 과정 |
+| `em-wave.html` | 전자장 | 평면파 수직입사 반사·투과 — Γ·τ, 순간 전계, 정재파·SWR, 전력 R+T=1 |
 | `pipeline.html` | 컴퓨터구조 | 5단 파이프라인 RAW 해저드, 스톨·포워딩, CPI |
 | `ode.html` | 공학수학 | 1계 적분인자(공진), 2계 특성방정식·미정계수, RK4 대조 |
 | `index.html` | — | 도구 목록 페이지 (새 도구를 추가하면 여기에 카드를 넣는다) |
@@ -46,6 +47,7 @@ python verify_ac_thevenin.py   # R·L·C 교류 테브난, 복소 정합
 python verify_convolution.py   # 컨볼루션: 해석해 대조·교환법칙·δ 항등식·격자 수렴
 python verify_eigen.py         # 특성다항식 잔차·‖Av−λv‖·Vieta·거듭제곱법·회전각
 python verify_gauss.py         # 플럭스 직접 적분=Q/ε₀·껍질 상쇄·MC Q_enc·선·평면 대조
+python verify_em_wave.py       # BC 2×2 해 vs Γ·τ·포인팅 시간적분 R+T=1·시간영역 SWR·상반성
 python verify_pipeline.py      # 손계산 8케이스 스케줄·구조 항등식·해저드 원장부
 python verify_ohms_law.py      # MNA 노달 해석 vs 닫힌형·전력 삼경로·예제 4종 답
 python verify_maxwell.py       # 맥스웰 4종 수치 대조·쌍극자 ∮B·dA=0·I_d=I_cond·빛의 속도
