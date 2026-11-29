@@ -531,22 +531,26 @@ const TRACKS = [
 
 /* ===== 튜터 도구(이미 만들어 둔 페이지) ===== */
 const MODULES = {
-  'mos-cap':     {t:'MOS Capacitor 밴드 다이어그램 · C-V', u:'https://lab.junuaryclaw.page/mos-cap.html', d:'축적/평탄/공핍/반전 판정, 저주파 C-V'},
-  'mosfet':      {t:'MOSFET 동작 영역 · I-V · 채널', u:'https://lab.junuaryclaw.page/mosfet.html', d:'컷오프/선형/포화 판정, 출력·전달 특성, g_m·r_o'},
-  'pmos-cmos':   {t:'p채널 MOSFET · CMOS 인버터', u:'https://lab.junuaryclaw.page/pmos-cmos.html', d:'V_SG·V_SD 규약, 인버터 VTC와 스위칭 문턱 V_M'},
-  'schottky':    {t:'Schottky 밴드 다이어그램', u:'https://lab.junuaryclaw.page/schottky-band.html', d:'Cr-Si 예제, 평형/역바이어스 비교'},
-  'thevenin':    {t:'테브난/노턴 단계별', u:'https://lab.junuaryclaw.page/thevenin.html', d:'값을 바꿔가며 축소 단계 확인'},
-  'editor':      {t:'회로 그리기 편집기', u:'https://lab.junuaryclaw.page/circuit-editor.html', d:'소자를 직접 배치해 회로 구성'},
-  'three-phase': {t:'3상 회로 해석', u:'https://lab.junuaryclaw.page/three-phase.html', d:'Y-Y·Y-Δ·Δ-Y·Δ-Δ, 평형/불평형, 4선식/3선식'},
+  'mos-cap':     {t:'MOS Capacitor 밴드 다이어그램 · C-V', u:'mos-cap.html', d:'축적/평탄/공핍/반전 판정, 저주파 C-V'},
+  'mosfet':      {t:'MOSFET 동작 영역 · I-V · 채널', u:'mosfet.html', d:'컷오프/선형/포화 판정, 출력·전달 특성, g_m·r_o'},
+  'pmos-cmos':   {t:'p채널 MOSFET · CMOS 인버터', u:'pmos-cmos.html', d:'V_SG·V_SD 규약, 인버터 VTC와 스위칭 문턱 V_M'},
+  'schottky':    {t:'Schottky 밴드 다이어그램', u:'schottky-band.html', d:'Cr-Si 예제, 평형/역바이어스 비교'},
+  'thevenin':    {t:'테브난/노턴 단계별', u:'thevenin.html', d:'값을 바꿔가며 축소 단계 확인'},
+  'editor':      {t:'회로 그리기 편집기', u:'circuit-editor.html', d:'소자를 직접 배치해 회로 구성'},
+  'three-phase': {t:'3상 회로 해석', u:'three-phase.html', d:'Y-Y·Y-Δ·Δ-Y·Δ-Δ, 평형/불평형, 4선식/3선식'},
 
-  'convolution': {t:'컨볼루션 4단계 · 뒤집기→이동→곱→적분', u:'https://lab.junuaryclaw.page/convolution.html', d:'$\\tau$ 슬라이더로 겹침 음영을 밀어보기, 해석해 대조'},
-  'eigen':       {t:'고유값·고유벡터 · 단위원→타원', u:'https://lab.junuaryclaw.page/eigen.html', d:'고유방향 정렬 감지($A\\mathbf{v}=\\lambda\\mathbf{v}$), 복소 고유값=회전 성분'},
-  'gauss':       {t:'가우스 법칙 · 점·선·평면·구 대칭', u:'https://lab.junuaryclaw.page/gauss.html', d:'가우스면 반지름 조작, 풀이 과정, 플럭스 항등식'},
-  'pipeline':    {t:'5단 파이프라인 · RAW 해저드', u:'https://lab.junuaryclaw.page/pipeline.html', d:'스톨 버블, 포워딩 ON/OFF, CPI 계산'},
-  'ohms-law':    {t:'옴의 법칙 · 직렬·병렬·분압·전력', u:'https://lab.junuaryclaw.page/ohms-law.html', d:'$V=IR$ 삼각형, 예제 4종 단계별 풀이'},
-  'maxwell':     {t:'맥스웰 방정식 4종', u:'https://lab.junuaryclaw.page/maxwell.html', d:'적분·미분형, 각 식 수치 예시, 변위 전류, $c=1/\\sqrt{\\mu_0\\varepsilon_0}$'},
+  'convolution': {t:'컨볼루션 4단계 · 뒤집기→이동→곱→적분', u:'convolution.html', d:'$\\tau$ 슬라이더로 겹침 음영을 밀어보기, 해석해 대조'},
+  'eigen':       {t:'고유값·고유벡터 · 단위원→타원', u:'eigen.html', d:'고유방향 정렬 감지($A\\mathbf{v}=\\lambda\\mathbf{v}$), 복소 고유값=회전 성분'},
+  'gauss':       {t:'가우스 법칙 · 점·선·평면·구 대칭', u:'gauss.html', d:'가우스면 반지름 조작, 풀이 과정, 플럭스 항등식'},
+  'pipeline':    {t:'5단 파이프라인 · RAW 해저드', u:'pipeline.html', d:'스톨 버블, 포워딩 ON/OFF, CPI 계산'},
+  'ohms-law':    {t:'옴의 법칙 · 직렬·병렬·분압·전력', u:'ohms-law.html', d:'$V=IR$ 삼각형, 예제 4종 단계별 풀이'},
+  'maxwell':     {t:'맥스웰 방정식 4종', u:'maxwell.html', d:'적분·미분형, 각 식 수치 예시, 변위 전류, $c=1/\\sqrt{\\mu_0\\varepsilon_0}$'},
 
-  'ode':         {t:'미분방정식 해법 · 적분인자·특성방정식', u:'https://lab.junuaryclaw.page/ode.html', d:'1계·2계 상수계수, 감쇠 3케이스, 공진, RK4 대조'}
+  'ode':         {t:'미분방정식 해법 · 적분인자·특성방정식', u:'ode.html', d:'1계·2계 상수계수, 감쇠 3케이스, 공진, RK4 대조'},
+
+  'em-wave':     {t:'평면파 경계면 반사·투과 · Γ·τ·SWR', u:'em-wave.html', d:'경계조건에서 Γ·τ 유도, 순간 전계 애니메이션, 정재파비, 전력 R+T=1, η 정합'},
+  'phasor-match':{t:'페이저 · 임피던스 정합 · 최대전력', u:'phasor-match.html', d:'페이저도·전력 삼각형, 켤레정합 Z_L = Z_s*, 정합은 최대 전력이지 최대 효율이 아님'},
+  'transfer':    {t:'전달함수 H(s) · 보드선도 · 스텝응답', u:'transfer.html', d:'RC·직렬 RLC 6종, 극점·영점(s-평면), ω₀·ζ·Q, 보드 점근선, 오버슈트·정착시간'}
 };
 
 /* ===== 줄기(계보) ===== */
@@ -740,6 +744,7 @@ Object.assign(UNITS, {
      ['RL 회로','전류의 지수 변화','L/R 시정수와 초기 전류(인덕터 전류는 불연속 불가) 확인'],
      ['스위치 동작','t=0 전후 해석','$t=0^{-}$와 $t=0^{+}$를 나눠 커패시터 전압/인덕터 전류 연속성 사용']]},
  {n:'4. 교류 정상상태', s:'페이저, 임피던스, 복소 전력',
+  m:'phasor-match',
   t:[['페이저 변환','정현파→페이저, 임피던스 계산','주파수 ω를 먼저 확정하고 $L\\to j\\omega L,\\ C\\to 1/j\\omega C$'],
      ['교류 회로 해석','전류·전압의 크기와 위상','직류와 같은 KCL/KVL을 복소수로 적용'],
      ['복소 전력','유효·무효전력, 역률','$S=VI^{*}$의 켤레 위치와 역률 보상 용량 계산']]}
@@ -760,6 +765,7 @@ Object.assign(UNITS, {
      ['불평형 3상','중성점 전위차, 상별 전류','$\\Delta\\to Y$ 변환은 평형일 때만. 불평형은 선간전압을 직접 적용'],
      ['3상 전력','P·Q·S와 역률','$\\sqrt{3}\\,V_L I_L\\cos\\theta$, 상·선 혼동 주의']]},
  {n:'4. 주파수 응답', s:'전달함수, 보드선도, 필터 특성',
+  m:'transfer',
   t:[['전달함수','$H(j\\omega)$ 구하기','저주파/고주파 극한으로 개형을 먼저 예측'],
      ['보드선도','이득·위상 그리기','극점·영점의 꺾임 주파수와 기울기(−20 dB/dec)']]}
 ],
@@ -1047,6 +1053,7 @@ Object.assign(UNITS, {
      ['푸리에 변환','스펙트럼 계산','성질(이동·변조) 활용'],
      ['주파수 응답','$H(j\\omega)$와 출력','입력 주파수에서의 이득·위상']]},
  {n:'3. 라플라스·Z 변환', s:'s영역 해석, 극점·영점, 안정도',
+  m:'transfer',
   t:[['라플라스 해석','미분방정식→전달함수','초기조건 포함 변환'],
      ['안정도','극점 위치로 판정','좌반면/단위원 내부 조건'],
      ['Z 변환','이산 시스템 해석','ROC를 함께 표기']]},
@@ -1162,6 +1169,7 @@ Object.assign(UNITS, {
   t:[['유도 기전력','운동/변압 기전력','렌츠 법칙으로 방향 먼저'],
      ['파동','전파 속도·편파','$\\mathbf{E}\\times\\mathbf{H}$ 방향이 전파 방향']]},
  {n:'4. 경계·도파', s:'경계조건, 반사·투과, 도파관 기초',
+  m:'em-wave',
   t:[['경계에서 반사','반사계수 계산','η(고유임피던스) 비로 Γ']]}
 ],
 
@@ -1174,6 +1182,7 @@ Object.assign(UNITS, {
   t:[['평면파 전파','감쇠·위상상수','$\\alpha,\\ \\beta$를 매질 파라미터로'],
      ['편파','선형·원형 편파 판정','위상차 $90^{\\circ}$와 크기 같음 조건']]},
  {n:'3. 반사·투과', s:'불연속면, 다층 매질',
+  m:'em-wave',
   t:[['경계 반사','반사·투과계수','수직/수평 입사 구분'],
      ['다층','정합층 설계','$\\lambda/4$ 두께 조건']]},
  {n:'4. 안테나 기초', s:'복사, 이득, 프리스 공식',

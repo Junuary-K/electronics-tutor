@@ -26,7 +26,7 @@
 | `em-wave.html` | 전자장 | 평면파 수직입사 반사·투과 — Γ·τ, 순간 전계, 정재파·SWR, 전력 R+T=1 |
 | `pipeline.html` | 컴퓨터구조 | 5단 파이프라인 RAW 해저드, 스톨·포워딩, CPI |
 | `ode.html` | 공학수학 | 1계 적분인자(공진), 2계 특성방정식·미정계수, RK4 대조 |
-| `index.html` | — | **첫 화면 = 교과 로드맵** (1~4학년 교과 계보, 과목별 대단원·문제 유형, 진로 6분기). 서버 `/srv/tutor/index.html`에서 가져온 파일이며, 상단 `도구 모음` 버튼이 `tools.html`로 연결된다 |
+| `index.html` | — | **첫 화면 = 교과 로드맵** (1~4학년 교과 계보, 과목별 대단원·문제 유형, 진로 6분기). 서버 `/srv/tutor/index.html`에서 가져온 뒤 도구 링크를 상대경로로 바꾸고 신규 도구를 등록했으므로 서버 원본과 다르다. 상단 `도구 모음` 버튼이 `tools.html`로 연결된다 |
 | `tools.html` | — | **도구 목록** (과목별 `<section>`). 맨 위에 로드맵 카드(→ `index.html`)가 있다. 새 도구는 해당 과목 섹션에 카드를 넣고, 새 과목이면 섹션과 상단 `<nav>` 칩(개수 포함)도 함께 추가한다 |
 
 ## 절대 규칙
@@ -92,6 +92,6 @@ curl -s -o /dev/null -w "%{http_code}\n" https://junuary-k.github.io/electronics
 
 ## 로드맵(`index.html`) 구조와 알려진 주의점
 
-- 로드맵은 `MODULES` 표(약 533행)로 단원마다 도구 링크를 연다. **현재 링크는 `https://lab.junuaryclaw.page/<파일>.html` 절대 주소**라서, GitHub Pages에서 열어도 서버(`/srv/tutor`)의 도구 파일이 열린다. 서버 쪽 `mosfet`·`pmos-cmos`·`circuit-editor`는 이 레포보다 오래된 버전이다.
-- `MODULES`에는 `em-wave`, `phasor-match`, `transfer` 가 아직 등록되어 있지 않다. 새 도구를 만들면 `tools.html` 카드와 함께 로드맵 `MODULES`·단원(`m:` 키) 연결 여부도 검토한다.
+- 로드맵은 `MODULES` 표(약 533행)로 단원마다 도구 링크를 연다. 링크는 **상대경로**(`mosfet.html` 등)라서 GitHub Pages에서는 이 레포의 최신 도구가 열린다. 서버(`lab.junuaryclaw.page`, `/srv/tutor`)에 이 `index.html`을 그대로 올리면 서버에 없는 `em-wave`·`phasor-match`·`transfer`는 404가 되고, 서버의 `mosfet`·`pmos-cmos`·`circuit-editor`는 이 레포보다 오래된 버전이다.
+- `MODULES`는 17개 도구를 모두 등록하고 있다. 단원 연결(`m:` 키, 단원당 도구 1개): `em-wave` → 전자장 4·전송및전파 3, `phasor-match` → 회로이론 4, `transfer` → 회로망해석 4·신호및시스템 3. **새 도구를 만들면 `tools.html` 카드와 함께 `MODULES` 등록과 맞는 단원의 `m:` 연결도 한다.**
 - 로드맵은 수식(`$…$`, 181곳)을 그리려고 `katex/` 폴더(`katex.min.js`, `katex.min.css`, 폰트, 약 600 KB)를 참조한다. **이 폴더는 레포에 없다.** 없어도 페이지는 동작하지만 수식이 LaTeX 원문으로 보인다. 레포에 들일지는 "외부 라이브러리 없이" 원칙과 함께 결정한다.
