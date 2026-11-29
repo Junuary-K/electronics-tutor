@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전달함수 H(s) — 극점·영점, 보드선도, 스텝응답</title>
+<style>
+  :root{ --bg:#0f1216; --panel:#161b22; --line:#2a323d; --txt:#e6edf3; --dim:#9aa7b4;
+         --acc:#58a6ff; --warn:#f0883e; --ok:#3fb950; --red:#f85149; --pur:#bc8cff; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+       padding:16px 14px 40px;-webkit-text-size-adjust:100%}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .ttl{font-size:13px;font-weight:600;margin-bottom:8px}
+  .grid{display:grid;gap:9px}
+  .fld{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+  .fld label{display:block;font-size:11px;color:var(--dim);margin-bottom:2px}
+  .fld input,.fld select{width:100%;background:transparent;border:0;color:var(--txt);font:inherit;font-size:14px;outline:none;padding:0}
+  .fld select option{background:#161b22}
+  .fld.off{opacity:.4}
+  .presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+  button{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:999px;
+         padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+  button:hover{border-color:var(--acc)} button.on{border-color:var(--acc);color:var(--acc)}
+  .vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:9px}
+  .v{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+  .v .k{font-size:11px;color:var(--dim)} .v .n{font-size:16px;font-variant-numeric:tabular-nums}
+  .v .u{font-size:11px;color:var(--dim)} .v.hi{border-color:var(--acc)}
+  .pill{font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);
+        display:inline-block;margin-bottom:8px}
+  .chk{font-size:12.5px;display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .ok{color:var(--ok)} .bad{color:var(--warn)}
+  .note{font-size:12.5px;color:var(--dim);margin-top:8px} .note b{color:var(--txt)}
+  svg{width:100%;height:auto;display:block;background:var(--bg);border-radius:8px}
+  .steps{font-size:12.5px;color:var(--dim);line-height:1.95;margin-top:6px} .steps b{color:var(--txt)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:12px}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+  .legend{font-size:12px;color:var(--dim);margin-top:6px}
+  .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 4px 0 10px;border-radius:2px}
+</style>
+</head>
+<body>
+
+<h1>전달함수 H(s) = V_out(s)/V_in(s)</h1>
+<div class="sub">회로망해석 · 소자 임피던스 → 전압분배로 H(s) → 극점·영점 → 보드선도 → 스텝응답</div>
+
+<div class="card">
+  <div class="presets" id="presets"></div>
+  <div class="grid" style="grid-template-columns:2fr 1fr 1fr 1fr">
+    <div class="fld"><label>회로 / 출력 단자</label>
+      <select id="topo">
+        <option value="rc_lp">RC — 저역통과 (출력 = C 전압)</option>
+        <option value="rc_hp">RC — 고역통과 (출력 = R 전압)</option>
+        <option value="rlc_lp">직렬 RLC — 저역통과 (출력 = C)</option>
+        <option value="rlc_bp">직렬 RLC — 대역통과 (출력 = R)</option>
+        <option value="rlc_hp">직렬 RLC — 고역통과 (출력 = L)</option>
+        <option value="rlc_notch">직렬 RLC — 대역저지 (출력 = L+C)</option>
+      </select></div>
+    <div class="fld"><label>R (Ω)</label><input id="R" type="number" min="0.1" max="100000" step="any" value="40"></div>
+    <div class="fld" id="Lbox"><label>L (mH)</label><input id="L" type="number" min="0.01" max="1000" step="any" value="10"></div>
+    <div class="fld"><label>C (µF)</label><input id="C" type="number" min="0.001" max="1000" step="any" value="1"></div>
+  </div>
+  <div class="note">입력 V_in은 이상 전압원, 출력은 무부하(개방)로 가정합니다. 1차 RC 회로에서는 L을 쓰지 않습니다.</div>
+</div>
+
+<div class="card"><div id="status"></div><div class="vals" id="vals"></div></div>
+
+<div class="card">
+  <div class="ttl">풀이 과정</div>
+  <div class="steps" id="steps"></div>
+</div>
+
+<div class="two">
+  <div class="card">
+    <div class="ttl">s-평면 — × 극점, ○ 영점</div>
+    <svg id="splane" viewBox="0 0 330 300"></svg>
+    <div class="note" id="polelist"></div>
+  </div>
+  <div class="card">
+    <div class="ttl">스텝응답 y(t) — 입력 V_in = 1 V 계단</div>
+    <svg id="step" viewBox="0 0 560 300"></svg>
+    <div class="note" id="steplist"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="ttl">보드선도 — 크기 20·log₁₀|H(jω)| (dB)</div>
+  <svg id="mag" viewBox="0 0 940 260"></svg>
+  <div class="legend"><i style="background:#58a6ff"></i>정확한 |H(jω)|<i style="background:#f0883e"></i>점근선(직선 근사)</div>
+</div>
+<div class="card">
+  <div class="ttl">보드선도 — 위상 ∠H(jω) (°)</div>
+  <svg id="pha" viewBox="0 0 940 220"></svg>
+  <div class="note">가로축은 각주파수 ω (rad/s, f = ω/2π). 한 눈금이 한 데케이드(×10)입니다.</div>
+</div>
+
+<div class="card">
+  <div class="ttl">검산</div>
+  <div id="checks"></div>
+</div>
+
+<div class="card">
+  <div class="note" style="margin-top:0">
+    <b>모델의 한계:</b> 소자는 이상 R·L·C, 전원은 이상 전압원, 출력은 무부하이며, 6가지 정해진 토폴로지만 다룹니다
+    (임의 회로의 H(s)는 <b>circuit-editor</b>의 교류 해석 참고). 점근선은 꺾임점 기반 직선 근사라 꺾임점 근처에서
+    오차가 있고, 노치의 영점(jω축 위)에서는 정확한 크기가 −∞ dB이므로 −100 dB에서 잘라 그렸습니다.
+    스텝응답은 회로 상태방정식(v_C, i_L)을 RK4로 적분한 값입니다.
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+/* ---------- 입력 ---------- */
+function num(id,lo,hi,def){let v=parseFloat($(id).value); if(!isFinite(v)) v=def; return Math.min(hi,Math.max(lo,v));}
+function P(){return {topo:$('topo').value, R:num('R',0.1,1e5,40), L:num('L',0.01,1000,10)*1e-3, C:num('C',0.001,1000,1)*1e-6};}
+const isRLC=t=>t.indexOf('rlc')===0;
+
+/* ---------- 복소수 · 다항식 ---------- */
+const cadd=(a,b)=>[a[0]+b[0],a[1]+b[1]], cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+const cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return [(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d];};
+const cabs=a=>Math.hypot(a[0],a[1]);
+function polyAt(c,s){let r=[0,0];for(const k of c) r=cadd(cmul(r,s),[k,0]);return r;}   /* c: 내림차순 */
+
+/* ---------- 회로 → H(s)=N/D (verify_transfer.py와 같은 식) ---------- */
+function coeffs(t,R,L,C){
+  if(t==='rc_lp') return {N:[0,0,1],D:[0,R*C,1]};
+  if(t==='rc_hp') return {N:[0,R*C,0],D:[0,R*C,1]};
+  const D=[L*C,R*C,1];
+  if(t==='rlc_lp') return {N:[0,0,1],D};
+  if(t==='rlc_bp') return {N:[0,R*C,0],D};
+  if(t==='rlc_hp') return {N:[L*C,0,0],D};
+  return {N:[L*C,0,1],D};                       /* notch */
+}
+/* 임피던스 전압분배 — 다항식을 쓰지 않는 독립 경로 */
+function Hdirect(t,R,L,C,w){
+  const Zr=[R,0], Zl=[0,w*L], Zc=[0,-1/(w*C)];
+  if(t==='rc_lp') return cdiv(Zc,cadd(Zr,Zc));
+  if(t==='rc_hp') return cdiv(Zr,cadd(Zr,Zc));
+  const Z=cadd(cadd(Zr,Zl),Zc);
+  if(t==='rlc_lp') return cdiv(Zc,Z);
+  if(t==='rlc_bp') return cdiv(Zr,Z);
+  if(t==='rlc_hp') return cdiv(Zl,Z);
+  return cdiv(cadd(Zl,Zc),Z);
+}
+function Hjw(cf,w){return cdiv(polyAt(cf.N,[0,w]),polyAt(cf.D,[0,w]));}
+
+/* 근: 내림차순 계수 → 복소근 [re,im] 목록 (중근·원점근 처리) */
+function roots(c){
+  const a=c.slice(); while(a.length&&a[0]===0) a.shift();
+  const r=[]; while(a.length>1&&a[a.length-1]===0){a.pop();r.push([0,0]);}
+  if(a.length===2) r.push([-a[1]/a[0],0]);
+  else if(a.length===3){
+    const A=a[0],B=a[1],Cc=a[2]; let disc=B*B-4*A*Cc;
+    if(Math.abs(disc)<=1e-12*B*B) disc=0;                       /* 임계감쇠: 중근 */
+    if(disc>=0){const q=-0.5*(B+(B<0?-1:1)*Math.sqrt(disc));
+      if(q===0){r.push([0,0],[0,0]);} else {r.push([q/A,0],[Cc/q,0]);}}
+    else {const re=-B/(2*A), im=Math.sqrt(-disc)/(2*Math.abs(A)); r.push([re,im],[re,-im]);}
+  }
+  return r;
+}
+const lowCoef=c=>{for(let i=c.length-1;i>=0;i--) if(c[i]!==0) return {v:c[i],pw:c.length-1-i};};
+
+/* 점근선(직선 근사) dB */
+function asymDb(cf,zs,ps,w){
+  const n=lowCoef(cf.N), d=lowCoef(cf.D);
+  let db=20*Math.log10(Math.abs(n.v/d.v))+20*(n.pw-d.pw)*Math.log10(w);
+  for(const r of zs){const m=cabs(r); if(m>0) db+=20*Math.log10(Math.max(1,w/m));}
+  for(const r of ps){const m=cabs(r); if(m>0) db-=20*Math.log10(Math.max(1,w/m));}
+  return db;
+}
+
+/* ---------- 회로 상태방정식 (스텝·정상상태 시뮬레이션) ---------- */
+function outMap(t,R,x,u){
+  if(t==='rc_lp') return x[0];
+  if(t==='rc_hp') return u-x[0];
+  const vC=x[0], i=x[1];
+  if(t==='rlc_lp') return vC;
+  if(t==='rlc_bp') return R*i;
+  if(t==='rlc_hp') return u-R*i-vC;
+  return u-R*i;                                 /* notch: v_L+v_C = u − R·i */
+}
+function deriv(t,R,L,C,x,u){
+  if(t.indexOf('rc')===0) return [(u-x[0])/(R*C)];
+  return [x[1]/C,(u-R*x[1]-x[0])/L];
+}
+function rk4(p,T,n,uf,x0){
+  const {topo:t,R,L,C}=p; let x=x0.slice(), h=T/n;
+  const ts=new Float64Array(n+1), ys=new Float64Array(n+1);
+  ys[0]=outMap(t,R,x,uf(0));
+  for(let k=0;k<n;k++){
+    const tt=k*h, u0=uf(tt), um=uf(tt+h/2), u1=uf(tt+h);
+    const k1=deriv(t,R,L,C,x,u0);
+    const k2=deriv(t,R,L,C,x.map((a,i)=>a+h/2*k1[i]),um);
+    const k3=deriv(t,R,L,C,x.map((a,i)=>a+h/2*k2[i]),um);
+    const k4=deriv(t,R,L,C,x.map((a,i)=>a+h*k3[i]),u1);
+    x=x.map((a,i)=>a+h/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+    ts[k+1]=(k+1)*h; ys[k+1]=outMap(t,R,x,u1);
+  }
+  return {ts,ys};
+}
+
+/* ---------- 표시 형식 ---------- */
+function fE(v,d){d=d||4; if(v===0) return '0'; const a=Math.abs(v);
+  if(a>=1e5||a<1e-2) return v.toExponential(d-1).replace('e+','e').replace(/e(-?)0*(\d)/,'e$1$2');
+  return +v.toPrecision(d)+'';}
+const f2=(v,d)=>(Math.abs(v)<5e-10?0:v).toFixed(d===undefined?3:d);
+function cx(z,d){const re=Math.abs(z[0])<1e-9*Math.max(1,Math.abs(z[1]))?0:z[0], im=Math.abs(z[1])<1e-9*Math.max(1,Math.abs(z[0]))?0:z[1];
+  if(im===0) return fE(re,d||4); if(re===0) return (im<0?'−':'')+'j'+fE(Math.abs(im),d||4);
+  return fE(re,d||4)+(im<0?' − j':' + j')+fE(Math.abs(im),d||4);}
+function polyStr(c,v){const nm=['s²','s',''],t=[];
+  c.forEach((k,i)=>{if(k!==0) t.push(fE(k,4)+(nm[i]?'·'+nm[i]:''));}); return t.length?t.join(' + '):'0';}
+function fmtW(w){if(w>=1e9) return (w/1e9)+'G'; if(w>=1e6) return (w/1e6)+'M'; if(w>=1e3) return (w/1e3)+'k'; if(w>=1) return ''+w; return w.toExponential(0).replace('e-','e−');}
+const NAMES={rc_lp:'RC 저역통과',rc_hp:'RC 고역통과',rlc_lp:'RLC 저역통과',rlc_bp:'RLC 대역통과',rlc_hp:'RLC 고역통과',rlc_notch:'RLC 대역저지(노치)'};
+const DIV={
+  rc_lp:'H(s) = (1/sC)/(R + 1/sC) = <b>1/(1 + sRC)</b>',
+  rc_hp:'H(s) = R/(R + 1/sC) = <b>sRC/(1 + sRC)</b>',
+  rlc_lp:'H(s) = (1/sC)/(R + sL + 1/sC) = <b>1/(LC·s² + RC·s + 1)</b>',
+  rlc_bp:'H(s) = R/(R + sL + 1/sC) = <b>RC·s/(LC·s² + RC·s + 1)</b>',
+  rlc_hp:'H(s) = sL/(R + sL + 1/sC) = <b>LC·s²/(LC·s² + RC·s + 1)</b>',
+  rlc_notch:'H(s) = (sL + 1/sC)/(R + sL + 1/sC) = <b>(LC·s² + 1)/(LC·s² + RC·s + 1)</b>'};
+
+/* ---------- SVG ---------- */
+function mk(tag,a){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in a)e.setAttribute(k,a[k]);return e;}
+function label(s,x,y,t,col,anc,size){const e=mk('text',{x,y,fill:col||'#9aa7b4','font-size':size||12,'text-anchor':anc||'start'});e.textContent=t;s.appendChild(e);}
+
+let S=null;   /* 현재 해석 결과 */
+
+function analyze(p){
+  const cf=coeffs(p.topo,p.R,p.L,p.C), zs=roots(cf.N), ps=roots(cf.D);
+  const o={p,cf,zs,ps,rlc:isRLC(p.topo)};
+  if(o.rlc){o.w0=1/Math.sqrt(p.L*p.C); o.zeta=(p.R/2)*Math.sqrt(p.C/p.L); o.Q=1/(2*o.zeta);}
+  else {o.wc=1/(p.R*p.C);}
+  o.wref=o.rlc?o.w0:o.wc;
+  /* 극한값은 계수에서 정확히: H(0)=N₀/D₀, H(∞)= 차수 비교 (N차수<D차수 → 0, 같으면 최고차 계수비) */
+  const degOf=c=>{for(let i=0;i<c.length;i++) if(c[i]!==0) return c.length-1-i; return -1;};
+  const dN=degOf(cf.N), dD=degOf(cf.D);
+  o.H0=[cf.N[2]/cf.D[2],0];
+  o.Hinf=dN<dD?[0,0]:[cf.N[2-dN]/cf.D[2-dD],0];
+  return o;
+}
+
+/* 보드 샘플: 균일 로그격자 + (2차) ω0 근방 조밀 격자 */
+function wGrid(o){
+  const lo=o.wref/100, n=900, w=[];
+  for(let i=0;i<=n;i++) w.push(lo*Math.pow(10,4*i/n));
+  if(o.rlc){const z=o.zeta; for(let x=-8;x<=8.0001;x+=0.05){const v=o.w0*(1+x*Math.min(z,0.5)); if(v>lo&&v<lo*1e4) w.push(v);}}
+  return w.sort((a,b)=>a-b);
+}
+const DBFLOOR=-100;
+function bodeData(o){
+  const w=wGrid(o), db=[], ph=[]; let prev=null;
+  for(const wi of w){const h=Hjw(o.cf,wi); const m=cabs(h);
+    db.push(Math.max(DBFLOOR,20*Math.log10(Math.max(m,1e-30))));
+    let a=Math.atan2(h[1],h[0])*180/Math.PI;
+    if(prev!==null){while(a-prev>200) a-=360; while(a-prev<-200) a+=360;}
+    ph.push(a); prev=a;}
+  return {w,db,ph};
+}
+
+function logAxis(s,X0,X1,Y,w0,w1){
+  const k0=Math.ceil(Math.log10(w0)-1e-9), k1=Math.floor(Math.log10(w1)+1e-9);
+  for(let k=k0;k<=k1;k++){
+    const x=X0+(Math.log10(Math.pow(10,k))-Math.log10(w0))/(Math.log10(w1)-Math.log10(w0))*(X1-X0);
+    s.appendChild(mk('line',{x1:x,y1:Y,x2:x,y2:Y+5,stroke:'#2a323d'}));
+    label(s,x,Y+18,fmtW(Math.pow(10,k)),'#9aa7b4','middle',11);
+  }
+}
+function drawBode(o,B){
+  const X0=70,X1=920, w0=B.w[0], w1=B.w[B.w.length-1], xw=w=>X0+(Math.log10(w)-Math.log10(w0))/(Math.log10(w1)-Math.log10(w0))*(X1-X0);
+  /* --- 크기 --- */
+  let s=$('mag'); s.innerHTML='';
+  const Y0=16,Y1=212;
+  let mx=Math.max(...B.db), mn=Math.min(...B.db);
+  let ymax=Math.max(20,Math.ceil((mx+1)/20)*20), ymin=Math.max(DBFLOOR,Math.floor((mn-1)/20)*20);
+  if(ymax-ymin<60) ymin=ymax-60;
+  const yv=v=>Y1-(Math.min(ymax,Math.max(ymin,v))-ymin)/(ymax-ymin)*(Y1-Y0);
+  for(let g=ymin;g<=ymax;g+=20){s.appendChild(mk('line',{x1:X0,y1:yv(g),x2:X1,y2:yv(g),stroke:g===0?'#4a5563':'#222a34'}));label(s,X0-6,yv(g)+4,g,'#9aa7b4','end',11);}
+  const k0=Math.ceil(Math.log10(w0)-1e-9),k1=Math.floor(Math.log10(w1)+1e-9);
+  for(let k=k0;k<=k1;k++) s.appendChild(mk('line',{x1:xw(Math.pow(10,k)),y1:Y0,x2:xw(Math.pow(10,k)),y2:Y1,stroke:'#222a34'}));
+  /* 점근선 */
+  let d='';B.w.forEach((w,i)=>{if(i%3) return; const a=asymDb(o.cf,o.zs,o.ps,w); d+=(d?'L':'M')+xw(w).toFixed(1)+' '+yv(a).toFixed(1);});
+  s.appendChild(mk('path',{d,fill:'none',stroke:'#f0883e','stroke-width':1.6,'stroke-dasharray':'6 4'}));
+  d='';B.w.forEach((w,i)=>{d+=(i?'L':'M')+xw(w).toFixed(1)+' '+yv(B.db[i]).toFixed(1);});
+  s.appendChild(mk('path',{d,fill:'none',stroke:'#58a6ff','stroke-width':2.4}));
+  /* 특성 주파수 */
+  const wm=o.wref; s.appendChild(mk('line',{x1:xw(wm),y1:Y0,x2:xw(wm),y2:Y1,stroke:'#3fb950','stroke-dasharray':'4 4'}));
+  label(s,xw(wm)+5,Y0+11,(o.rlc?'ω₀ = ':'ω_c = ')+fE(wm,4)+' rad/s','#3fb950',null,11.5);
+  if(!o.rlc&&(o.p.topo==='rc_lp'||o.p.topo==='rc_hp')){
+    const g=20*Math.log10(cabs(Hjw(o.cf,wm))); s.appendChild(mk('circle',{cx:xw(wm),cy:yv(g),r:5,fill:'#3fb950'}));
+    label(s,xw(wm)+9,yv(g)+(o.p.topo==='rc_lp'?-8:16),f2(g,2)+' dB (−3 dB)','#3fb950',null,11.5);}
+  if(o.rlc&&o.p.topo!=='rlc_notch'){
+    const g=20*Math.log10(cabs(Hjw(o.cf,wm))); s.appendChild(mk('circle',{cx:xw(wm),cy:yv(g),r:5,fill:'#3fb950'}));
+    label(s,xw(wm)+9,yv(g)+16,f2(g,2)+' dB','#3fb950',null,11.5);}
+  if(o.p.topo==='rlc_notch'&&mn<=DBFLOOR+0.5) label(s,xw(wm)-6,Y1-6,'−∞ dB (−100에서 절단)','#9aa7b4','end',11);
+  s.appendChild(mk('line',{x1:X0,y1:Y1,x2:X1,y2:Y1,stroke:'#2a323d'}));
+  logAxis(s,X0,X1,Y1,w0,w1); label(s,X1,Y1+34,'ω (rad/s)','#9aa7b4','end');
+  label(s,X0+6,Y0+11,'dB','#9aa7b4',null,11);
+  /* --- 위상 --- */
+  s=$('pha'); s.innerHTML='';
+  const P0=14,P1=172; let pmx=Math.max(...B.ph),pmn=Math.min(...B.ph);
+  let ymaxP=Math.ceil((pmx+1)/90)*90, yminP=Math.floor((pmn-1)/90)*90; if(ymaxP===yminP){ymaxP+=90;yminP-=90;}
+  const yp=v=>P1-(v-yminP)/(ymaxP-yminP)*(P1-P0);
+  for(let g=yminP;g<=ymaxP;g+=45){s.appendChild(mk('line',{x1:X0,y1:yp(g),x2:X1,y2:yp(g),stroke:g===0?'#4a5563':'#222a34'}));label(s,X0-6,yp(g)+4,g,'#9aa7b4','end',11);}
+  for(let k=k0;k<=k1;k++) s.appendChild(mk('line',{x1:xw(Math.pow(10,k)),y1:P0,x2:xw(Math.pow(10,k)),y2:P1,stroke:'#222a34'}));
+  d='';B.w.forEach((w,i)=>{const brk=i>0&&Math.abs(B.ph[i]-B.ph[i-1])>120; d+=((i&&!brk)?'L':'M')+xw(w).toFixed(1)+' '+yp(B.ph[i]).toFixed(1);});
+  s.appendChild(mk('path',{d,fill:'none',stroke:'#bc8cff','stroke-width':2.4}));
+  s.appendChild(mk('line',{x1:xw(wm),y1:P0,x2:xw(wm),y2:P1,stroke:'#3fb950','stroke-dasharray':'4 4'}));
+  const hm=Hjw(o.cf,wm), pm=Math.atan2(hm[1],hm[0])*180/Math.PI;
+  if(cabs(hm)>1e-9){s.appendChild(mk('circle',{cx:xw(wm),cy:yp(Math.abs(pm)<1e-6?0:pm),r:5,fill:'#3fb950'}));
+    label(s,xw(wm)+9,yp(pm)-8,f2(pm,1)+'°','#3fb950',null,11.5);}
+  else label(s,xw(wm)+9,P0+12,'영점: 위상 불연속(±90° 점프)','#9aa7b4',null,11.5);
+  s.appendChild(mk('line',{x1:X0,y1:P1,x2:X1,y2:P1,stroke:'#2a323d'}));
+  logAxis(s,X0,X1,P1,w0,w1); label(s,X1,P1+34,'ω (rad/s)','#9aa7b4','end'); label(s,X0+6,P0+11,'°','#9aa7b4',null,11);
+}
+
+function drawSplane(o){
+  const s=$('splane'); s.innerHTML='';
+  const all=o.zs.concat(o.ps), sc0=Math.max(1e-30,...all.map(cabs)); const sc=sc0>0?sc0*1.25:1;
+  const cx0=165,cy0=150,R0=125, X=re=>cx0+re/sc*R0, Y=im=>cy0-im/sc*R0;
+  s.appendChild(mk('rect',{x:10,y:15,width:cx0-10,height:270,fill:'rgba(63,185,80,.07)'}));
+  label(s,16,30,'Re < 0  (안정 영역)','#3fb950',null,11);
+  s.appendChild(mk('line',{x1:10,y1:cy0,x2:320,y2:cy0,stroke:'#4a5563'}));
+  s.appendChild(mk('line',{x1:cx0,y1:15,x2:cx0,y2:285,stroke:'#4a5563'}));
+  label(s,318,cy0-6,'σ','#9aa7b4','end',12); label(s,cx0+6,26,'jω','#9aa7b4',null,12);
+  if(o.rlc&&o.zeta<1){ /* 극점을 지나는 원 (|p|=ω0) */
+    s.appendChild(mk('circle',{cx:cx0,cy:cy0,r:o.w0/sc*R0,fill:'none',stroke:'#2a323d','stroke-dasharray':'4 4'}));}
+  const place=(list,drawer)=>{const seen={};
+    list.forEach(r=>{const key=r[0].toFixed(6)+','+r[1].toFixed(6); seen[key]=(seen[key]||0)+1;
+      if(seen[key]===1) drawer(r);}); return seen;};
+  const zc=place(o.zs,r=>{const x=X(r[0]),y=Y(r[1]); s.appendChild(mk('circle',{cx:x,cy:y,r:6,fill:'none',stroke:'#3fb950','stroke-width':2.2}));});
+  const pc=place(o.ps,r=>{const x=X(r[0]),y=Y(r[1]),L=6,a={stroke:'#f85149','stroke-width':2.4};
+    s.appendChild(mk('line',{x1:x-L,y1:y-L,x2:x+L,y2:y+L,...a}));s.appendChild(mk('line',{x1:x-L,y1:y+L,x2:x+L,y2:y-L,...a}));});
+  for(const [m,col] of [[zc,'#3fb950'],[pc,'#f85149']]) for(const k in m) if(m[k]>1){const [re,im]=k.split(',').map(Number); label(s,X(re)+9,Y(im)-9,'×'+m[k],col,null,12);}
+  label(s,cx0,296,'눈금: 가장 큰 근 |s|max = '+fE(sc0,3)+' rad/s 의 1.25배가 가장자리','#9aa7b4','middle',10);
+  const fz=r=>cx(r,4);
+  $('polelist').innerHTML='극점 '+(o.ps.length?o.ps.map(fz).join(', '):'없음')+' (rad/s)<br>영점 '+(o.zs.length?o.zs.map(fz).join(', '):'없음 (s→∞에서 H→0 )');
+}
+
+/* ---------- 스텝응답: 부분분수 해석해 (강성 파라미터에서도 안정) ---------- */
+const csub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+function stepFn(o){
+  const N=o.cf.N, D=o.cf.D.slice(); while(D.length&&D[0]===0) D.shift();
+  if(D.length===2){                              /* 1차: Y = N/(s·a1(s−p)) */
+    const a1=D[0],a0=D[1],p=-a0/a1, A=N[2]/a0, B=polyAt(N,[p,0])[0]/(a1*p);
+    return t=>A+B*Math.exp(p*t);
+  }
+  const a2=D[0],a1=D[1],a0=D[2], A=N[2]/a0, ps=roots(D);
+  if(Math.abs(ps[0][0]-ps[1][0])<1e-9*Math.abs(ps[0][0])&&ps[0][1]===0&&ps[1][1]===0){   /* 임계: 중근 */
+    const p=ps[0][0], Np=polyAt(N,[p,0])[0], dNp=2*N[0]*p+N[1];
+    const Cc=Np/(a2*p), Bc=(dNp*p-Np)/(a2*p*p);
+    return t=>A+(Bc+Cc*t)*Math.exp(p*t);
+  }
+  const p1=ps[0], p2=ps[1];
+  const B1=cdiv(polyAt(N,p1),cmul([a2,0],cmul(p1,csub(p1,p2)))), B2=cdiv(polyAt(N,p2),cmul([a2,0],cmul(p2,csub(p2,p1))));
+  return t=>A+B1[0]*Math.exp(p1[0]*t)*Math.cos(p1[1]*t)-B1[1]*Math.exp(p1[0]*t)*Math.sin(p1[1]*t)
+             +B2[0]*Math.exp(p2[0]*t)*Math.cos(p2[1]*t)-B2[1]*Math.exp(p2[0]*t)*Math.sin(p2[1]*t);
+}
+/* 표시 창: 9/σ (정착 후까지), 진동이 40주기를 넘으면 40주기로 제한 */
+function stepSetup(o){
+  const sig=Math.min(...o.ps.map(r=>-r[0])), wd=Math.max(...o.ps.map(r=>Math.abs(r[1])));
+  const Tfull=9/sig; let T=Tfull, cut=false;
+  if(wd>0&&Tfull*wd/(2*Math.PI)>40){T=40*2*Math.PI/wd; cut=true;}
+  return {T,Tfull,cut,sig,wd,pmax:Math.max(...o.ps.map(cabs))};
+}
+let STEP=null;
+function drawStep(o){
+  const s=$('step'); s.innerHTML='';
+  const cfg=stepSetup(o), f=stepFn(o), n=2400, ts=new Float64Array(n+1), ys=new Float64Array(n+1);
+  for(let i=0;i<=n;i++){ts[i]=cfg.T*i/n; ys[i]=f(ts[i]);}
+  STEP={cfg,ts,ys,f};
+  const X0=58,X1=545,Y0=18,Y1=250; let mx=Math.max(1,...ys), mn=Math.min(0,...ys);
+  const pad=(mx-mn)*0.08; mx+=pad; if(mn<0) mn-=pad;
+  const xt=t=>X0+t/cfg.T*(X1-X0), yv=v=>Y1-(v-mn)/(mx-mn)*(Y1-Y0);
+  const nice=(range,cnt)=>{const raw=range/cnt,p=Math.pow(10,Math.floor(Math.log10(raw))),r=raw/p;return (r<1.5?1:r<3.5?2:r<7.5?5:10)*p;};
+  const ystep=nice(mx-mn,4);
+  for(let g=Math.ceil(mn/ystep)*ystep;g<=mx+1e-12;g+=ystep){s.appendChild(mk('line',{x1:X0,y1:yv(g),x2:X1,y2:yv(g),stroke:Math.abs(g)<1e-12?'#4a5563':'#222a34'}));label(s,X0-6,yv(g)+4,+g.toFixed(3),'#9aa7b4','end',11);}
+  const yinf=o.H0[0];
+  s.appendChild(mk('line',{x1:X0,y1:yv(yinf),x2:X1,y2:yv(yinf),stroke:'#3fb950','stroke-dasharray':'5 4'}));
+  label(s,X1,yv(yinf)-6,'y(∞) = H(0) = '+f2(yinf,3),'#3fb950','end',11);
+  const ref=Math.abs(yinf)>1e-9?Math.abs(yinf):Math.max(...ys.map(Math.abs)), band=0.02*ref;
+  s.appendChild(mk('rect',{x:X0,y:yv(yinf+band),width:X1-X0,height:Math.max(1,yv(yinf-band)-yv(yinf+band)),fill:'rgba(63,185,80,.10)'}));
+  let d=''; for(let i=0;i<=n;i++) d+=(i?'L':'M')+xt(ts[i]).toFixed(1)+' '+yv(ys[i]).toFixed(1);
+  s.appendChild(mk('path',{d,fill:'none',stroke:'#58a6ff','stroke-width':2.4}));
+  s.appendChild(mk('line',{x1:X0,y1:Y1,x2:X1,y2:Y1,stroke:'#2a323d'}));
+  const unit=cfg.T>=1?[1,'s']:cfg.T>=1e-3?[1e-3,'ms']:cfg.T>=1e-6?[1e-6,'µs']:[1e-9,'ns'];
+  const half=cfg.T/unit[0], tst=nice(half,5);
+  for(let t=0;t<=half+1e-9;t+=tst){const x=X0+t/half*(X1-X0); s.appendChild(mk('line',{x1:x,y1:Y1,x2:x,y2:Y1+5,stroke:'#2a323d'})); label(s,x,Y1+18,+t.toFixed(3),'#9aa7b4','middle',11);}
+  label(s,X1,Y1+34,'t ('+unit[1]+')','#9aa7b4','end');
+  const m=stepMetrics(o,ts,ys,cfg,f); STEP.m=m;
+  if(m.peakT!==null){const xp=xt(m.peakT),yp=yv(m.peakY); s.appendChild(mk('circle',{cx:xp,cy:yp,r:5,fill:'#f0883e'}));
+    label(s,xp+8,yp-6,'피크 '+f2(m.peakY,3),'#f0883e',null,11);}
+  if(m.ts!==null&&m.ts>0){const xs=xt(m.ts); s.appendChild(mk('line',{x1:xs,y1:Y0,x2:xs,y2:Y1,stroke:'#bc8cff','stroke-dasharray':'3 4'})); label(s,xs+4,Y0+11,'t_s','#bc8cff',null,11);}
+  const parts=[];
+  parts.push('정착시간(±2%) t_s = <b>'+(m.ts===null?'표시 창 밖':fE(m.ts,3)+' s')+'</b> <span style="color:var(--dim)">(기준: '+(Math.abs(yinf)>1e-9?'최종값':'최대 진폭')+')</span>');
+  if(m.isLP) parts.push('오버슈트 M_p = <b>'+f2(m.Mp*100,2)+' %</b>'+(m.tp!==null?', 피크시간 t_p = <b>'+fE(m.tp,3)+' s</b>':''));
+  if(cfg.cut) parts.push('<span class="bad">표시 창을 40주기로 제한했습니다 (ζ가 매우 작아 정착에 '+fE(cfg.Tfull,3)+' s 필요, ≈ 4/(ζω₀))</span>');
+  $('steplist').innerHTML=parts.join('<br>');
+}
+function stepMetrics(o,ts,ys,cfg,f){
+  const yinf=o.H0[0], ref=Math.abs(yinf)>1e-9?Math.abs(yinf):Math.max(...ys.map(Math.abs)), band=0.02*ref;
+  let last=-1; for(let i=ys.length-1;i>=0;i--) if(Math.abs(ys[i]-yinf)>band){last=i;break;}
+  const tsAbs=last<0?0:(last>=ys.length-1?null:ts[last+1]);
+  const isLP=o.rlc&&o.p.topo==='rlc_lp';
+  let peakT=null,peakY=null,Mp=0,tp=null;
+  if(isLP){
+    let mi=0; for(let i=0;i<ys.length;i++) if(ys[i]>ys[mi]) mi=i;
+    if(mi>0&&mi<ys.length-1){                      /* 피크 주변을 삼분탐색으로 정밀화 */
+      let lo=ts[mi-1],hi=ts[mi+1];
+      for(let k=0;k<100;k++){const a=lo+(hi-lo)/3,b=hi-(hi-lo)/3; if(f(a)<f(b)) lo=a; else hi=b;}
+      const tt=(lo+hi)/2, yy=f(tt); if(yy-1>1e-6){peakT=tt;peakY=yy;Mp=yy-1;tp=tt;}
+    }
+  }
+  return {ts:tsAbs,isLP,Mp,tp,peakT,peakY};
+}
+
+/* ---------- 풀이 과정 / 표시 ---------- */
+function update(){
+  const p=P(), o=analyze(p); S=o;
+  const {cf,zs,ps}=o;
+  /* 상태 알약 */
+  let head;
+  if(o.rlc){
+    const z=o.zeta, kind=Math.abs(z-1)<1e-6?'임계감쇠 (ζ = 1, 중근)':z>1?'과감쇠 (ζ > 1, 서로 다른 두 실근)':'저감쇠 (ζ < 1, 켤레 복소근)';
+    head=NAMES[p.topo]+' · '+kind;
+  } else head=NAMES[p.topo]+' · 1차계: 극점 하나 s = −1/RC (시정수 τ = RC)';
+  $('status').innerHTML='<span class="pill">'+head+'</span>';
+
+  const tiles=[];
+  if(o.rlc){
+    tiles.push(['hi','고유각주파수 ω₀',fE(o.w0,4),'rad/s (f₀ = '+fE(o.w0/(2*Math.PI),4)+' Hz)']);
+    tiles.push(['hi','감쇠비 ζ',fE(o.zeta,4),'= (R/2)√(C/L)']);
+    tiles.push(['','품질계수 Q',fE(o.Q,4),'= 1/(2ζ)']);
+    if(p.topo==='rlc_bp') tiles.push(['','대역폭 BW = ω₀/Q',fE(o.w0/o.Q,4),'rad/s (−3 dB 폭)']);
+  } else {
+    tiles.push(['hi','시정수 τ = RC',fE(p.R*p.C,4),'s']);
+    tiles.push(['hi','꺾임 ω_c = 1/τ',fE(o.wc,4),'rad/s (f_c = '+fE(o.wc/(2*Math.PI),4)+' Hz)']);
+  }
+  const dbf=h=>cabs(h)<1e-9?'−∞':f2(20*Math.log10(cabs(h)),2);
+  tiles.push(['','DC 이득 |H(0)|',cabs(o.H0)<1e-9?'0':f2(cabs(o.H0),4),dbf(o.H0)+' dB']);
+  tiles.push(['','고주파 이득 |H(∞)|',cabs(o.Hinf)<1e-9?'0':f2(cabs(o.Hinf),4),dbf(o.Hinf)+' dB']);
+  $('vals').innerHTML=tiles.map(t=>'<div class="v '+t[0]+'"><div class="k">'+t[1]+'</div><div class="n">'+t[2]+'</div><div class="u">'+t[3]+'</div></div>').join('');
+
+  drawBode(o,bodeData(o)); drawSplane(o); drawStep(o);
+  buildSteps(o); buildChecks(o);
+}
+
+function buildSteps(o){
+  const {p,cf,zs,ps}=o, m=STEP.m, wm=o.wref, hm=Hjw(cf,wm), pm=Math.atan2(hm[1],hm[0])*180/Math.PI;
+  const lines=[];
+  lines.push('① s-영역 소자 임피던스: R, &nbsp;sL, &nbsp;1/(sC) &nbsp;(R = <b>'+fE(p.R,4)+'</b> Ω'+(o.rlc?', L = <b>'+fE(p.L*1e3,4)+'</b> mH':'')+', C = <b>'+fE(p.C*1e6,4)+'</b> µF)');
+  lines.push('② 전압분배: '+DIV[p.topo]);
+  lines.push('③ 숫자 대입: N(s) = <b>'+polyStr(cf.N)+'</b>, &nbsp;D(s) = <b>'+polyStr(cf.D)+'</b>');
+  if(o.rlc){
+    lines.push('④ 표준형 s² + 2ζω₀s + ω₀²: &nbsp;ω₀ = 1/√(LC) = <b>'+fE(o.w0,4)+'</b> rad/s, &nbsp;ζ = (R/2)√(C/L) = <b>'+fE(o.zeta,4)+'</b>, &nbsp;Q = 1/(2ζ) = <b>'+fE(o.Q,4)+'</b>');
+    const disc=o.zeta*o.zeta-1;
+    lines.push('⑤ 극점 s = ω₀(−ζ ± √(ζ²−1)) '+(Math.abs(o.zeta-1)<1e-6?'= <b>'+cx(ps[0])+'</b> (중근)':'= <b>'+ps.map(r=>cx(r)).join('</b>, <b>')+'</b>')+' rad/s'+
+      (o.zeta<1?' → 감쇠진동수 ω_d = ω₀√(1−ζ²) = <b>'+fE(o.w0*Math.sqrt(1-o.zeta*o.zeta),4)+'</b> rad/s':''));
+    lines.push('&nbsp;&nbsp;&nbsp;영점: '+(zs.length?'<b>'+zs.map(r=>cx(r)).join('</b>, <b>')+'</b> rad/s'+(p.topo==='rlc_notch'?' (jω축 위 → ω₀에서 출력 0)':p.topo==='rlc_hp'?' (원점 중근 → 저주파 +40 dB/dec)':' (원점 → 저주파 +20 dB/dec)'):'없음'));
+  } else {
+    lines.push('④ 극점 s = −1/(RC) = <b>'+fE(ps[0][0],4)+'</b> rad/s'+(zs.length?', 영점 s = 0 (원점)':''));
+  }
+  lines.push('⑤ 이득: H(0) = <b>'+f2(o.H0[0],4)+'</b> (최종값 정리), &nbsp;H(∞) = <b>'+f2(o.Hinf[0],4)+'</b> (초기값 정리 → y(0⁺))');
+  lines.push('⑥ 보드 크기·위상 @ '+(o.rlc?'ω₀':'ω_c')+': |H| = <b>'+(cabs(hm)<1e-9?'0':f2(cabs(hm),4))+'</b>'+(cabs(hm)<1e-9?'':' ('+f2(20*Math.log10(cabs(hm)),2)+' dB), ∠H = <b>'+f2(pm,1)+'°</b>')+
+    (!o.rlc?' → 1차계는 꺾임점에서 항상 1/√2 (−3.01 dB), ∓45°':
+      p.topo==='rlc_lp'?' → |H(jω₀)| = Q, ∠ = −90°':p.topo==='rlc_hp'?' → |H(jω₀)| = Q, ∠ = +90°':p.topo==='rlc_bp'?' → 중심에서 이득 1, 위상 0':' → 영점: 출력이 완전히 사라짐'));
+  if(o.rlc&&o.zeta<1/Math.SQRT2&&(p.topo==='rlc_lp'||p.topo==='rlc_hp')){
+    const wr=o.w0*Math.sqrt(1-2*o.zeta*o.zeta), pk=1/(2*o.zeta*Math.sqrt(1-o.zeta*o.zeta));
+    lines.push('&nbsp;&nbsp;&nbsp;ζ &lt; 1/√2 → 공진 피크: ω_r = ω₀√(1−2ζ²) = <b>'+fE(wr,4)+'</b> rad/s, |H|max = 1/(2ζ√(1−ζ²)) = <b>'+f2(pk,3)+'</b> ('+f2(20*Math.log10(pk),2)+' dB)');
+  }
+  lines.push('⑦ 점근선: 꺾임점 '+[...new Set(ps.concat(zs).map(cabs).filter(v=>v>0).map(v=>fE(v,4)))].join(', ')+' rad/s 마다 기울기가 극점 −20, 영점 +20 dB/dec 씩 변함 (그림의 주황 점선)');
+  const mp=m.isLP&&o.zeta<1?Math.exp(-Math.PI*o.zeta/Math.sqrt(1-o.zeta*o.zeta)):null;
+  lines.push('⑧ 스텝응답 Y(s) = H(s)/s → 부분분수 → '+(o.rlc?(Math.abs(o.zeta-1)<1e-6?'임계: (A + Bt)e<sup>−ω₀t</sup> 형 (진동 없음)':o.zeta>1?'과감쇠: 두 지수의 합 (진동 없음)':'저감쇠: e<sup>−ζω₀t</sup>·cos/sin(ω_d t) (진동)'):'1 − e<sup>−t/τ</sup> 또는 e<sup>−t/τ</sup>')+
+    (mp!==null?' &nbsp;→ M_p = exp(−πζ/√(1−ζ²)) = <b>'+f2(mp*100,2)+' %</b>, t_p = π/ω_d = <b>'+fE(Math.PI/(o.w0*Math.sqrt(1-o.zeta*o.zeta)),4)+'</b> s':'')+
+    (!o.rlc&&p.topo==='rc_lp'?' &nbsp;→ t_s(2%) ≈ 3.91·τ = <b>'+fE(3.912*p.R*p.C,4)+'</b> s':''));
+  $('steps').innerHTML=lines.join('<br>');
+}
+
+function buildChecks(o){
+  const rows=[]; let all=true; const add=(k,v,ok)=>{rows.push([k,v,ok]); all=all&&ok;};
+  const {p,cf}=o;
+  /* 1. 다항식 H(jω) vs 임피던스 직접 계산 */
+  let worst=0; for(let k=0;k<=24;k++){const w=o.wref*Math.pow(10,-2+4*k/24); const a=Hjw(cf,w), b=Hdirect(p.topo,p.R,p.L,p.C,w);
+    worst=Math.max(worst,cabs([a[0]-b[0],a[1]-b[1]])/Math.max(cabs(b),1));}      /* 영점 근처에서도 의미 있게: max(|b|,1)로 규격화 */
+  add('H(jω): 다항식 vs 임피던스 직접 계산 (25점)','최대 오차 '+worst.toExponential(1),worst<1e-9);
+  /* 2. 극점·영점 잔차 */
+  let res=0; for(const r of o.ps){const num=cabs(polyAt(cf.D,r)), sc=cf.D.reduce((a,c,i)=>a+Math.abs(c)*Math.pow(cabs(r),2-i),0); res=Math.max(res,num/sc);}
+  for(const r of o.zs){const num=cabs(polyAt(cf.N,r)), sc=cf.N.reduce((a,c,i)=>a+Math.abs(c)*Math.pow(cabs(r),2-i),0); res=Math.max(res,num/Math.max(sc,1e-300));}
+  const critical=o.rlc&&Math.abs(o.zeta-1)<1e-6;
+  add('D(p)=0, N(z)=0 잔차'+(critical?' (임계: 중근이라 완화)':''),'최대 '+res.toExponential(1),res<(critical?1e-6:1e-9));
+  /* 3. 정상상태: 위상자 해로 시작한 회로 ODE(RK4) vs |H| sin(ωt+∠H).  강성이 너무 크면 건너뜀 */
+  {const w=0.7*o.wref, pmax=Math.max(...o.ps.map(cabs)), T=4*2*Math.PI/w, n=Math.max(3200,Math.ceil(pmax*T/0.02));
+   const lab='정상상태: 회로 ODE(RK4) vs |H|·sin(ωt+∠H) @ 0.7·'+(o.rlc?'ω₀':'ω_c');
+   if(n>200000) rows.push([lab,'건너뜀 — 시정수 차가 너무 커서(강성) 고정스텝 RK4 불가',null]);
+   else{let x0;
+     if(o.rlc){const Z=[p.R,w*p.L-1/(w*p.C)], I=cdiv([1,0],Z), Vc=cdiv(I,[0,w*p.C]); x0=[Vc[1],I[1]];}
+     else {const Zc=[0,-1/(w*p.C)], Vc=cdiv(Zc,cadd([p.R,0],Zc)); x0=[Vc[1]];}
+     const {ts,ys}=rk4(p,T,n,t=>Math.sin(w*t),x0), h=Hjw(cf,w), A=cabs(h), ph=Math.atan2(h[1],h[0]);
+     let e=0; for(let k=0;k<=n;k+=Math.max(1,n>>9)) e=Math.max(e,Math.abs(ys[k]-A*Math.sin(w*ts[k]+ph)));
+     add(lab,'최대 오차 '+e.toExponential(1),e<1e-6);}}
+  /* 4. 초기값·최종값 정리 (해석해로 y(0), y(9/σ) 평가) */
+  {const {cfg,f}=STEP, y0=f(0), yN=f(cfg.Tfull), e0=Math.abs(y0-o.Hinf[0]), eN=Math.abs(yN-o.H0[0]);
+   add('초기값 정리 y(0⁺)=H(∞), 최종값 정리 y(∞)=H(0)','y(0)='+f2(y0,4)+' vs '+f2(o.Hinf[0],4)+', y(9/σ)='+f2(yN,4)+' vs '+f2(o.H0[0],4),e0<1e-9&&eN<5e-3);}
+  /* 5. 스텝: 부분분수 해석해 vs 회로 ODE(RK4) — 안정한 앞 구간(p_max·dt ≤ 0.0125)에서 비교 */
+  {const {cfg,f}=STEP, n=24000, Tc=Math.min(cfg.Tfull,300/cfg.pmax), {ts,ys}=rk4(p,Tc,n,()=>1,o.rlc?[0,0]:[0]);
+   let e=0; for(let k=0;k<=n;k+=24) e=Math.max(e,Math.abs(ys[k]-f(ts[k])));
+   add('스텝: 부분분수 해석해 vs 회로 ODE(RK4)','0 ~ '+fE(Tc,3)+' s'+(Tc<cfg.Tfull?' (앞 구간만, 강성)':'')+' 최대 차 '+e.toExponential(1),e<1e-6);}
+  /* 6. 표준형 항등식 / 1차 꺾임점 */
+  {const wm=o.wref, h=Hjw(cf,wm), m=cabs(h), ph=Math.atan2(h[1],h[0])*180/Math.PI; let desc,ok;
+   if(!o.rlc){const t=p.topo==='rc_lp'; ok=Math.abs(m-Math.SQRT1_2)<1e-9&&Math.abs(ph-(t?-45:45))<1e-6; desc='|H(jω_c)|='+f2(m,6)+' (1/√2='+f2(Math.SQRT1_2,6)+'), ∠='+f2(ph,2)+'°';}
+   else if(p.topo==='rlc_lp'||p.topo==='rlc_hp'){ok=Math.abs(m-o.Q)<1e-9*Math.max(1,o.Q)&&Math.abs(ph-(p.topo==='rlc_lp'?-90:90))<1e-6; desc='|H(jω₀)|='+f2(m,4)+' vs Q='+f2(o.Q,4)+', ∠='+f2(ph,2)+'°';}
+   else if(p.topo==='rlc_bp'){ok=Math.abs(m-1)<1e-9&&Math.abs(ph)<1e-6; desc='|H(jω₀)|='+f2(m,6)+' (1), ∠='+f2(ph,3)+'°';}
+   else {ok=m<1e-9; desc='|H(jω₀)|='+m.toExponential(1)+' (0)';}
+   add('특성 주파수 항등식',desc,ok);}
+  /* 7. 대역통과: −3 dB 대역폭 */
+  if(p.topo==='rlc_bp'){
+    const g=w=>cabs(Hjw(cf,w))-Math.SQRT1_2, bis=(lo,hi)=>{for(let i=0;i<300;i++){const mid=Math.sqrt(lo*hi); if((g(lo)>0)===(g(mid)>0)) lo=mid; else hi=mid;} return Math.sqrt(lo*hi);};
+    const w1=bis(o.w0*1e-9,o.w0), w2=bis(o.w0,o.w0*1e9), bw=w2-w1, ok=Math.abs(bw-o.w0/o.Q)/(o.w0/o.Q)<1e-6&&Math.abs(Math.sqrt(w1*w2)-o.w0)/o.w0<1e-6;
+    add('−3 dB 대역폭 = ω₀/Q, √(ω₁ω₂) = ω₀','BW 측정 '+fE(bw,5)+' vs '+fE(o.w0/o.Q,5),ok);}
+  /* 8. 저역통과 저감쇠: 오버슈트·피크시간 (수치 vs 식) */
+  if(STEP.m.isLP&&o.rlc&&o.zeta<1&&STEP.m.peakT!==null){
+    const mp=Math.exp(-Math.PI*o.zeta/Math.sqrt(1-o.zeta*o.zeta)), tp=Math.PI/(o.w0*Math.sqrt(1-o.zeta*o.zeta));
+    const ok=Math.abs(STEP.m.Mp-mp)<2e-3&&Math.abs(STEP.m.tp-tp)/tp<5e-3;
+    add('오버슈트 M_p·피크시간 t_p: 시뮬레이션 vs 공식','M_p '+f2(STEP.m.Mp*100,3)+'% vs '+f2(mp*100,3)+'%',ok);}
+  let h=''; for(const [k,v,ok] of rows)
+    h+='<div class="chk"><span>'+k+'</span><span class="'+(ok===null?'':ok?'ok':'bad')+'" style="'+(ok===null?'color:var(--dim)':'')+'">'+v+(ok===null?'':ok?' ✓ PASS':' ✗ FAIL')+'</span></div>';
+  h+='<div class="chk"><span><b>RESULT</b></span><span class="'+(all?'ok':'bad')+'" id="result">'+(all?'ALL PASS':'FAIL')+'</span></div>';
+  $('checks').innerHTML=h;
+}
+
+/* ---------- 프리셋 · 이벤트 ---------- */
+const PRESETS=[
+  ['RC 저역통과',['rc_lp',1000,10,0.1]],
+  ['RC 고역통과',['rc_hp',1000,10,0.1]],
+  ['RLC 저역통과 ζ=0.2',['rlc_lp',40,10,1]],
+  ['버터워스형 ζ=0.707',['rlc_lp',141.4214,10,1]],
+  ['임계감쇠 ζ=1',['rlc_lp',200,10,1]],
+  ['과감쇠 ζ=2.5',['rlc_lp',500,10,1]],
+  ['대역통과 Q=10',['rlc_bp',10,10,1]],
+  ['대역저지(노치)',['rlc_notch',40,10,1]]
+];
+PRESETS.forEach((pr,i)=>{const b=document.createElement('button'); b.textContent=pr[0];
+  b.onclick=()=>{$('topo').value=pr[1][0];$('R').value=pr[1][1];$('L').value=pr[1][2];$('C').value=pr[1][3];mark(i);sync();update();};
+  $('presets').appendChild(b);});
+function mark(i){[...$('presets').children].forEach((b,k)=>b.classList.toggle('on',k===i));}
+function sync(){const rlc=isRLC($('topo').value); $('Lbox').classList.toggle('off',!rlc); $('L').disabled=!rlc;}
+$('topo').onchange=()=>{mark(-1);sync();update();};
+['R','L','C'].forEach(id=>{$(id).oninput=()=>{mark(-1);update();};
+  $(id).onchange=()=>{const p=P();$('R').value=p.R;$('L').value=p.L*1e3;$('C').value=p.C*1e6;update();};});
+mark(2); sync(); update();
+</script>
+</body>
+</html>

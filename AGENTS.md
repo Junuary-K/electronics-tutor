@@ -14,6 +14,7 @@
 | `mos-cap.html` | 반도체소자 | MOS 커패시터 축적/평탄/공핍/반전, C-V, 게이트-산화막 개략 |
 | `schottky-band.html` | 반도체소자 | Schottky 밴드 다이어그램 (평형/역바이어스) |
 | `three-phase.html` | 회로이론 | Y-Y·Y-Δ·Δ-Y·Δ-Δ, 평형/불평형, 4선식/3선식, 페이저도, 풀이 과정 |
+| `transfer.html` | 회로망해석 | 전달함수 H(s) — RC·직렬 RLC 6종, 극점·영점, 보드선도(점근선), 스텝응답 |
 | `circuit-editor.html` | 회로이론 | R·L·C 회로를 직접 그리고 테브난/노턴(교류 복소) 구하기 |
 | `thevenin.html` | 회로이론 | 값 편집형 테브난/노턴 단계 확인 |
 | `ohms-law.html` | 회로이론 | 옴의 법칙 V=IR, 직렬·병렬·분압·전력, 예제 4종 단계별 풀이 |
@@ -47,6 +48,7 @@ python verify_ac_thevenin.py   # R·L·C 교류 테브난, 복소 정합
 python verify_convolution.py   # 컨볼루션: 해석해 대조·교환법칙·δ 항등식·격자 수렴
 python verify_eigen.py         # 특성다항식 잔차·‖Av−λv‖·Vieta·거듭제곱법·회전각
 python verify_gauss.py         # 플럭스 직접 적분=Q/ε₀·껍질 상쇄·MC Q_enc·선·평면 대조
+python verify_transfer.py      # H(s) vs 임피던스·극점=eig(A)·RK4 vs 부분분수·Mp·BW=ω₀/Q·위상자
 python verify_em_wave.py       # BC 2×2 해 vs Γ·τ·포인팅 시간적분 R+T=1·시간영역 SWR·상반성
 python verify_pipeline.py      # 손계산 8케이스 스케줄·구조 항등식·해저드 원장부
 python verify_ohms_law.py      # MNA 노달 해석 vs 닫힌형·전력 삼경로·예제 4종 답
