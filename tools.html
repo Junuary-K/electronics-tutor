@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전자공학 시각화 튜터</title>
+<style>
+  :root{ --bg:#0f1216; --panel:#161b22; --line:#2a323d; --txt:#e6edf3; --dim:#9aa7b4; --acc:#58a6ff; --ok:#3fb950; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+       padding:32px 20px 60px;-webkit-text-size-adjust:100%}
+  .wrap{max-width:820px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:var(--dim);font-size:13.5px;margin-bottom:26px}
+  a.card{display:block;text-decoration:none;color:inherit;background:var(--panel);
+         border:1px solid var(--line);border-radius:12px;padding:15px 17px;margin-bottom:11px;transition:border-color .15s}
+  a.card:hover{border-color:var(--acc)}
+  a.card.roadmap{border-color:#3f6fb5;margin-bottom:18px}
+  .t{font-size:15.5px;font-weight:700;color:var(--txt);margin-bottom:3px}
+  .d{font-size:13px;color:var(--dim)}
+  .tag{display:inline-block;font-size:11px;color:var(--ok);border:1px solid var(--ok);
+       border-radius:999px;padding:1px 8px;margin-left:7px;vertical-align:2px}
+  nav{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 22px}
+  nav a{font-size:12.5px;color:var(--dim);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:4px 11px}
+  nav a:hover{border-color:var(--acc);color:var(--txt)}
+  nav a b{color:var(--acc);font-weight:600;margin-left:6px}
+  section{margin-bottom:26px;scroll-margin-top:12px}
+  h2{font-size:15px;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:8px}
+  h2 .cnt{font-size:11.5px;color:var(--dim);font-weight:400}
+  .note{font-size:12.5px;color:var(--dim);margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>전자공학 시각화 튜터</h1>
+  <div class="sub">과목별 도구 모음 · 각 파일은 단독으로 동작합니다 · 도구 17개</div>
+  <a class="card roadmap" href="index.html">
+    <div class="t">← 교과 로드맵 (첫 화면) <span class="tag">NEW</span></div>
+    <div class="d">1~4학년 교과 계보, 과목별 대단원과 주요 문제 유형, 진로 6분기와 추천 경로. 과목을 누르면 대단원 → 문제 유형까지 내려갑니다.</div>
+  </a>
+
+  <nav><a href="#circuit-analysis">회로망해석<b>2</b></a><a href="#circuit-theory">회로이론<b>4</b></a><a href="#em">전자장 · 전자기학<b>3</b></a><a href="#semiconductor">반도체소자<b>4</b></a><a href="#signals">신호및시스템<b>1</b></a><a href="#math">수학 (공학수학 · 선형대수)<b>2</b></a><a href="#arch">컴퓨터구조<b>1</b></a></nav>
+
+  <section id="circuit-analysis">
+    <h2>회로망해석 <span class="cnt">2</span></h2>
+    <a class="card" href="phasor-match.html">
+      <div class="t">페이저 · 임피던스 정합 <span class="tag">NEW</span></div>
+      <div class="d">페이저도(KVL 삼각형) · 전력 삼각형 · 순시전력 파형 · 최대전력전달 Z_L = Z_s* · 효율 50%의 의미</div>
+    </a>
+    <a class="card" href="transfer.html">
+      <div class="t">전달함수 H(s) · 보드선도 · 스텝응답 <span class="tag">NEW</span></div>
+      <div class="d">RC·직렬 RLC 6종 · 극점·영점(s-평면) · ω₀·ζ·Q · 보드 크기/위상+점근선 · 스텝 오버슈트·정착시간</div>
+    </a>
+  </section>
+
+  <section id="circuit-theory">
+    <h2>회로이론 <span class="cnt">4</span></h2>
+    <a class="card" href="ohms-law.html">
+      <div class="t">옴의 법칙 · 직렬·병렬·분압 <span class="tag">NEW</span></div>
+      <div class="d">V=IR 삼각형 · 전력 P=VI=I²R=V²/R · 예제 4종 단계별 풀이 + [이 값 적용]</div>
+    </a>
+    <a class="card" href="three-phase.html">
+      <div class="t">3상 회로 해석 <span class="tag">NEW</span></div>
+      <div class="d">Y-Y · Y-Δ · Δ-Y · Δ-Δ · 평형/불평형 부하 · 4선식/3선식 · 페이저도</div>
+    </a>
+    <a class="card" href="circuit-editor.html">
+      <div class="t">회로 그리기 · 테브난/노턴</div>
+      <div class="d">저항·코일·콘덴서·전원을 직접 배치 · 교류에서 Z_th = V_th/I_sc · 단계별 축소</div>
+    </a>
+    <a class="card" href="thevenin.html">
+      <div class="t">테브난/노턴 (값 편집형)</div>
+      <div class="d">검증된 회로 2개에서 값을 바꿔가며 단계 확인</div>
+    </a>
+  </section>
+
+  <section id="em">
+    <h2>전자장 · 전자기학 <span class="cnt">3</span></h2>
+    <a class="card" href="em-wave.html">
+      <div class="t">평면파 경계면 반사·투과 <span class="tag">NEW</span></div>
+      <div class="d">Γ·τ 경계조건 유도 · 순간 전계 애니메이션 · 정재파비 SWR · 전력 R+T=1 · η 정합</div>
+    </a>
+    <a class="card" href="maxwell.html">
+      <div class="t">맥스웰 방정식 4종 <span class="tag">NEW</span></div>
+      <div class="d">적분형·미분형 나란히 · 가우스E/B·패러데이·앙페르–맥스웰 수치 예시 · 변위 전류</div>
+    </a>
+    <a class="card" href="gauss.html">
+      <div class="t">가우스 법칙 <span class="tag">NEW</span></div>
+      <div class="d">점·선·평면·구 대칭 · 가우스면 반지름 조작 · 풀이 과정 · 플럭스 항등식</div>
+    </a>
+  </section>
+
+  <section id="semiconductor">
+    <h2>반도체소자 <span class="cnt">4</span></h2>
+    <a class="card" href="mosfet.html">
+      <div class="t">MOSFET 동작 영역 · I-V · 채널 밴드 · 소신호(하이브리드-π) <span class="tag">NEW</span></div>
+      <div class="d">컷오프/선형/포화 판정 · 출력·전달 특성 · 핀치오프까지의 채널 에너지 · g_m, r_o</div>
+    </a>
+    <a class="card" href="pmos-cmos.html">
+      <div class="t">p채널 MOSFET · CMOS 인버터 <span class="tag">NEW</span></div>
+      <div class="d">V_SG·V_SD 부호 규약 · 포화/선형 판정 · 인버터 VTC와 스위칭 문턱 V_M</div>
+    </a>
+    <a class="card" href="mos-cap.html">
+      <div class="t">MOS Capacitor 밴드 다이어그램</div>
+      <div class="d">축적/평탄/공핍/반전 판정 · 저주파 C-V · 게이트-산화막 개략</div>
+    </a>
+    <a class="card" href="schottky-band.html">
+      <div class="t">Schottky 밴드 다이어그램</div>
+      <div class="d">Cr-Si 예제 · 평형/역바이어스 비교 · 세로축 압축 표시</div>
+    </a>
+  </section>
+
+  <section id="signals">
+    <h2>신호및시스템 <span class="cnt">1</span></h2>
+    <a class="card" href="convolution.html">
+      <div class="t">컨볼루션 <span class="tag">NEW</span></div>
+      <div class="d">뒤집기 → 이동 → 곱하기 → 적분 · τ 슬라이더 · 겹침 음영 · 해석해 대조</div>
+    </a>
+  </section>
+
+  <section id="math">
+    <h2>수학 (공학수학 · 선형대수) <span class="cnt">2</span></h2>
+    <a class="card" href="ode.html">
+      <div class="t">미분방정식 해법 <span class="tag">NEW</span></div>
+      <div class="d">1계 적분인자(공진 포함) · 2계 특성방정식(과/임계/저감쇠) · 미정계수 · 닫힌형 vs RK4 대조</div>
+    </a>
+    <a class="card" href="eigen.html">
+      <div class="t">고유값 · 고유벡터 <span class="tag">NEW</span></div>
+      <div class="d">단위원 → 타원 변환 · 고유방향 정렬 감지 (Av = λv) · 복소 고유값 = 회전 성분</div>
+    </a>
+  </section>
+
+  <section id="arch">
+    <h2>컴퓨터구조 <span class="cnt">1</span></h2>
+    <a class="card" href="pipeline.html">
+      <div class="t">5단 파이프라인 <span class="tag">NEW</span></div>
+      <div class="d">RAW 해저드 · 스톨 버블 · 포워딩 ON/OFF 비교 · CPI · 명령어 직접 편집</div>
+    </a>
+  </section>
+
+  <div class="note" id="footerNote"></div>
+  <script>
+    (function(){
+      var h = location.hostname;
+      var local = (h === '127.0.0.1' || h === 'localhost' || h === '');
+      document.getElementById('footerNote').innerHTML = local
+        ? '로컬에서 실행 중입니다. 서버를 끄려면 최소화된 <b>aside-local-server</b> 창을 닫으세요.'
+        : 'iPad·휴대폰에서도 같은 주소로 열립니다. 각 도구는 파일 하나로 동작합니다.';
+    })();
+  </script>
+</div>
+</body>
+</html>
