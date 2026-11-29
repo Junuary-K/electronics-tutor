@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>페이저와 임피던스 정합 — 최대 전력 전달</title>
+<style>
+  :root{ --bg:#0f1216; --panel:#161b22; --line:#2a323d; --txt:#e6edf3; --dim:#9aa7b4;
+         --acc:#58a6ff; --warn:#f0883e; --ok:#3fb950; --red:#f85149; --pur:#bc8cff; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+       padding:16px 14px 40px;-webkit-text-size-adjust:100%}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .ttl{font-size:13px;font-weight:600;margin-bottom:8px}
+  .grid{display:grid;gap:9px}
+  .fld{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+  .fld label{display:block;font-size:11px;color:var(--dim);margin-bottom:2px}
+  .fld input[type=number]{width:100%;background:transparent;border:0;color:var(--txt);font:inherit;font-size:14px;outline:none;padding:0}
+  .fld input[type=range]{width:100%;accent-color:var(--acc);margin:4px 0 0}
+  .eq{font-size:11px;color:var(--dim);margin-top:2px}
+  .presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+  button{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:999px;
+         padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+  button:hover{border-color:var(--acc)} button.on{border-color:var(--acc);color:var(--acc)}
+  button.act{border-color:var(--ok);color:var(--ok)}
+  .vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:9px}
+  .v{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px}
+  .v .k{font-size:11px;color:var(--dim)} .v .n{font-size:16px;font-variant-numeric:tabular-nums}
+  .v .u{font-size:11px;color:var(--dim)} .v.hi{border-color:var(--acc)}
+  .pill{font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);
+        display:inline-block;margin-bottom:8px}
+  .pill.good{border-color:var(--ok);color:var(--ok)}
+  .chk{font-size:12.5px;display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .ok{color:var(--ok)} .bad{color:var(--warn)}
+  .note{font-size:12.5px;color:var(--dim);margin-top:8px} .note b{color:var(--txt)}
+  svg{width:100%;height:auto;display:block;background:var(--bg);border-radius:8px}
+  .steps{font-size:12.5px;color:var(--dim);line-height:1.95;margin-top:6px} .steps b{color:var(--txt)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+  .legend{font-size:12px;color:var(--dim);margin-top:6px}
+  .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 4px 0 10px;border-radius:2px}
+</style>
+</head>
+<body>
+
+<h1>페이저와 임피던스 정합</h1>
+<div class="sub">회로망해석 · 교류 직렬 회로의 페이저 → 복소전력 → 최대 전력 전달 (ZL = Zs*)</div>
+
+<div class="card">
+  <div class="presets" id="presets"></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+    <div class="fld"><label>전원 V_s (V rms, 위상 0°)</label><input id="V" type="number" min="0.1" max="10000" step="any" value="100"></div>
+    <div class="fld"><label>주파수 f (Hz)</label><input id="f" type="number" min="0.1" max="1000000" step="any" value="60"></div>
+    <div class="fld"><label>전원 저항 R_s (Ω)</label><input id="Rs" type="number" min="0.1" max="10000" step="any" value="4"></div>
+    <div class="fld"><label>전원 리액턴스 X_s (Ω, +유도 / −용량)</label><input id="Xs" type="number" min="-10000" max="10000" step="any" value="3"><div class="eq" id="eqXs"></div></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:9px">
+    <div class="fld"><label>부하 저항 R_L (Ω) — 슬라이더는 로그 스케일</label>
+      <input id="RL" type="number" min="0.1" max="10000" step="any" value="8">
+      <input id="RLs" type="range" min="-1" max="4" step="0.005" value="0.903"></div>
+    <div class="fld"><label>부하 리액턴스 X_L (Ω, +유도 / −용량)</label>
+      <input id="XL" type="number" min="-10000" max="10000" step="any" value="0"><div class="eq" id="eqXL"></div>
+      <input id="XLs" type="range" min="-100" max="100" step="0.1" value="0"></div>
+  </div>
+  <div class="note">직렬 회로: V_s — Z_s(= R_s + jX_s) — Z_L(= R_L + jX_L). 전압·전류는 실효값(rms) 페이저, 평균전력 P = I²R_L.</div>
+</div>
+
+<div class="card"><div id="status"></div><div class="vals" id="vals"></div></div>
+
+<div class="card">
+  <div class="ttl">풀이 과정</div>
+  <div class="steps" id="steps"></div>
+</div>
+
+<div class="two">
+  <div class="card">
+    <div class="ttl">페이저도 — V_s = V_Zs + V_L (KVL 삼각형)</div>
+    <svg id="phasor" viewBox="0 0 460 380"></svg>
+    <div class="legend"><i style="background:#58a6ff"></i>V_s<i style="background:#bc8cff"></i>V_Zs = I·Z_s<i style="background:#3fb950"></i>V_L = I·Z_L<i style="background:#f0883e"></i>I (스케일 확대)</div>
+    <div class="note" id="phnote"></div>
+  </div>
+  <div class="card">
+    <div class="ttl">전력 삼각형 (부하) — S = P + jQ</div>
+    <svg id="tri" viewBox="0 0 460 380"></svg>
+    <div class="note" id="trinote"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="ttl">시간영역 파형 — 페이저는 회전하는 벡터의 순간 스냅샷</div>
+  <svg id="wave" viewBox="0 0 940 245"></svg>
+  <div class="legend"><i style="background:#58a6ff;opacity:.5"></i>v_s(t)<i style="background:#58a6ff"></i>v_L(t)<i style="background:#f0883e"></i>i(t) (스케일 확대)</div>
+  <svg id="pw" viewBox="0 0 940 215" style="margin-top:8px"></svg>
+  <div class="legend"><i style="background:#3fb950"></i>순시전력 p_L(t) = v_L·i <i style="background:#f85149"></i>음의 구간(부하가 전원으로 되돌려줌)<i style="background:#e6edf3"></i>평균 P</div>
+</div>
+
+<div class="two">
+  <div class="card">
+    <div class="ttl">X_L 고정 — R_L을 바꿀 때 P_L(실선)과 효율 η(점선)</div>
+    <svg id="curveR" viewBox="0 0 460 300"></svg>
+  </div>
+  <div class="card">
+    <div class="ttl">R_L 고정 — X_L을 바꿀 때 P_L</div>
+    <svg id="curveX" viewBox="0 0 460 300"></svg>
+  </div>
+</div>
+
+<div class="card">
+  <div class="ttl">검산</div>
+  <div id="checks"></div>
+</div>
+
+<div class="card">
+  <div class="note" style="margin-top:0">
+    <b>모델의 한계:</b> 정상상태 정현파, 단일 주파수, 직렬 루프(이상 전압원 + 소스 임피던스 + 부하)만 다룹니다.
+    정합은 <b>최대 전력</b>을 뽑는 조건이지 최대 <b>효율</b> 조건이 아닙니다(정합 시 효율 50%).
+    전력 계통처럼 효율이 중요한 곳에서는 R_L ≫ R_s로 설계합니다. 전송선로·L-section 정합망(RF)은 포함하지 않습니다.
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+function num(id,lo,hi,def){let v=parseFloat($(id).value); if(!isFinite(v)) v=def; return Math.min(hi,Math.max(lo,v));}
+function P(){return {V:num('V',0.1,1e4,100), f:num('f',0.1,1e6,60), Rs:num('Rs',0.1,1e4,4), Xs:num('Xs',-1e4,1e4,3),
+                     RL:num('RL',0.1,1e4,8), XL:num('XL',-1e4,1e4,0)};}
+
+/* ---------- 복소수 ---------- */
+const cadd=(a,b)=>[a[0]+b[0],a[1]+b[1]], csub=(a,b)=>[a[0]-b[0],a[1]-b[1]], cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+const cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return [(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d];};
+const cabs=a=>Math.hypot(a[0],a[1]), cconj=a=>[a[0],-a[1]], carg=a=>Math.atan2(a[1],a[0]), DEG=180/Math.PI;
+
+/* P_L = V²R_L/((R_s+R_L)²+(X_s+X_L)²)  (verify_phasor_match.py와 같은 식) */
+const Pof=(V,Rs,Xs,RL,XL)=>V*V*RL/((Rs+RL)*(Rs+RL)+(Xs+XL)*(Xs+XL));
+
+function solve(p){
+  const Zs=[p.Rs,p.Xs], ZL=[p.RL,p.XL], Zt=cadd(Zs,ZL), Vs=[p.V,0];
+  const I=cdiv(Vs,Zt), VZs=cmul(I,Zs), VL=cmul(I,ZL);
+  const SL=cmul(VL,cconj(I)), Ssrc=cmul(Vs,cconj(I));
+  const Pmax=p.V*p.V/(4*p.Rs);
+  return {p,Zs,ZL,Zt,Vs,I,VZs,VL,SL,Ssrc,PL:SL[0],QL:SL[1],S:cabs(SL),Psrc:Ssrc[0],eta:p.RL/(p.Rs+p.RL),Pmax,
+          pf:p.RL/Math.hypot(p.RL,p.XL)};
+}
+
+/* ---------- 표시 형식 ---------- */
+function fE(v,d){d=d||4; if(v===0) return '0'; const a=Math.abs(v);
+  if(a>=1e5||a<1e-2) return v.toExponential(d-1).replace('e+','e').replace(/e(-?)0*(\d)/,'e$1$2');
+  return +v.toPrecision(d)+'';}
+const f2=(v,d)=>(Math.abs(v)<5e-10?0:v).toFixed(d===undefined?3:d);
+const polar=(z,d)=>fE(cabs(z),d||4)+' ∠ '+f2(carg(z)*DEG,2)+'°';
+const rect=(z,d)=>{const re=z[0],im=Math.abs(z[1])<1e-12*Math.max(1,Math.abs(re))?0:z[1]; return fE(re,d||4)+(im<0?' − j':' + j')+fE(Math.abs(im),d||4);};
+function eqElem(X,f){const w=2*Math.PI*f; if(Math.abs(X)<1e-12) return '순저항'; return X>0?('= 인덕터 L = '+fE(X/w*1e3,4)+' mH'):('= 커패시터 C = '+fE(1/(w*-X)*1e6,4)+' µF');}
+function mk(tag,a){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in a)e.setAttribute(k,a[k]);return e;}
+function label(s,x,y,t,col,anc,size){const e=mk('text',{x,y,fill:col||'#9aa7b4','font-size':size||12,'text-anchor':anc||'start'});e.textContent=t;s.appendChild(e);}
+function arrow(s,x0,y0,x1,y1,col,w,dash){
+  const a={stroke:col,'stroke-width':w||2.4}; if(dash) a['stroke-dasharray']=dash;
+  s.appendChild(mk('line',{x1:x0,y1:y0,x2:x1,y2:y1,...a}));
+  const ang=Math.atan2(y1-y0,x1-x0), L=9;
+  s.appendChild(mk('polygon',{points:x1+','+y1+' '+(x1-L*Math.cos(ang-0.4))+','+(y1-L*Math.sin(ang-0.4))+' '+(x1-L*Math.cos(ang+0.4))+','+(y1-L*Math.sin(ang+0.4)),fill:col}));
+}
+const nice=(range,cnt)=>{const raw=range/cnt,p=Math.pow(10,Math.floor(Math.log10(raw))),r=raw/p;return (r<1.5?1:r<3.5?2:r<7.5?5:10)*p;};
+
+let S=null;
+
+/* ---------- 페이저도 ---------- */
+function drawPhasor(o){
+  const s=$('phasor'); s.innerHTML='';
+  const cx=230,cy=190, mags=[cabs(o.Vs),cabs(o.VZs),cabs(o.VL)], sc=150/Math.max(...mags);
+  const pt=z=>[cx+z[0]*sc, cy-z[1]*sc];
+  /* 축 */
+  s.appendChild(mk('line',{x1:20,y1:cy,x2:440,y2:cy,stroke:'#2a323d'})); s.appendChild(mk('line',{x1:cx,y1:20,x2:cx,y2:360,stroke:'#2a323d'}));
+  label(s,438,cy-6,'Re','#9aa7b4','end'); label(s,cx+6,30,'Im (+j)','#9aa7b4');
+  /* V_Zs : 원점→a, V_L : a→V_s 끝 (머리-꼬리 연결) */
+  const A=pt(o.VZs), B=pt(o.Vs), O=[cx,cy];
+  arrow(s,O[0],O[1],B[0],B[1],'#58a6ff',3);
+  arrow(s,O[0],O[1],A[0],A[1],'#bc8cff',2.4);
+  arrow(s,A[0],A[1],B[0],B[1],'#3fb950',2.4);
+  /* 전류: 길이를 0.55·최대 전압 길이로 맞춰 확대 */
+  const kI=0.55*Math.max(...mags)/cabs(o.I), Ip=pt([o.I[0]*kI,o.I[1]*kI]);
+  arrow(s,O[0],O[1],Ip[0],Ip[1],'#f0883e',2.4,'6 4');
+  label(s,B[0]+(B[0]>cx?8:-8),B[1]-8,'V_s',  '#58a6ff',B[0]>cx?'start':'end',13);
+  label(s,A[0]+(A[0]>cx?8:-8),A[1]+(A[1]>cy?16:-8),'V_Zs','#bc8cff',A[0]>cx?'start':'end',13);
+  {const mx=(A[0]+B[0])/2, my=(A[1]+B[1])/2, dx=B[0]-A[0], dy=B[1]-A[1], L=Math.hypot(dx,dy)||1;
+     let nx=-dy/L, ny=dx/L; if(nx*(mx-cx)+ny*(my-cy)<0){nx=-nx;ny=-ny;}
+     label(s,mx+nx*16,my+ny*16+4,'V_L','#3fb950','middle',13);}
+  {const il=Math.hypot(Ip[0]-cx,Ip[1]-cy)||1, ux=(Ip[0]-cx)/il, uy=(Ip[1]-cy)/il;
+     label(s,Ip[0]+ux*14,Ip[1]+uy*14+4,'I × '+fE(kI,3),'#f0883e',ux>0.3?'start':ux<-0.3?'end':'middle',12);}
+  /* 전체 위상각 arc: V_s(0°) → I */
+  const th=carg(o.I), r=42;
+  if(Math.abs(th)>1e-6){
+    const a0=0, a1=th, x0=cx+r*Math.cos(a0), y0=cy-r*Math.sin(a0), x1=cx+r*Math.cos(a1), y1=cy-r*Math.sin(a1);
+    s.appendChild(mk('path',{d:'M'+x0+' '+y0+' A'+r+' '+r+' 0 0 '+(th>0?0:1)+' '+x1+' '+y1,fill:'none',stroke:'#e6edf3','stroke-width':1.4}));
+    label(s,cx+r*Math.cos(th/2)+10,cy-r*Math.sin(th/2)+4,'θ = '+f2(th*DEG,1)+'°','#e6edf3',null,12);
+  }
+  label(s,24,372,'눈금: 전압 최대 길이 ≈ 150px · 전류는 별도 배율','#9aa7b4',null,10);
+  $('phnote').innerHTML='V_s = '+polar(o.Vs,4)+' V<br>V_Zs = '+polar(o.VZs,4)+' V, V_L = '+polar(o.VL,4)+' V<br>I = '+polar(o.I,4)+' A ('+(th<0?'전류가 전압보다 뒤짐(지상)':th>0?'전류가 전압보다 앞섬(진상)':'동상')+')';
+}
+
+/* ---------- 전력 삼각형 ---------- */
+function drawTri(o){
+  const s=$('tri'); s.innerHTML='';
+  const ox=60, oy=190, sc=Math.min(330/Math.max(Math.abs(o.PL),1e-30),155/Math.max(Math.abs(o.QL),1e-30),330/Math.max(o.S,1e-30));
+  const px=ox+o.PL*sc, qy=oy-o.QL*sc;
+  s.appendChild(mk('line',{x1:20,y1:oy,x2:440,y2:oy,stroke:'#2a323d'})); s.appendChild(mk('line',{x1:ox,y1:20,x2:ox,y2:360,stroke:'#2a323d'}));
+  label(s,438,oy-6,'P (W)','#9aa7b4','end'); label(s,ox+6,30,'Q (var) ▲ 유도성','#9aa7b4'); label(s,ox+6,356,'Q ▼ 용량성','#9aa7b4');
+  s.appendChild(mk('polygon',{points:ox+','+oy+' '+px+','+oy+' '+px+','+qy,fill:'rgba(88,166,255,.10)'}));
+  arrow(s,ox,oy,px,oy,'#3fb950',3); label(s,(ox+px)/2,oy+(o.QL>=0?18:-8),'P = '+fE(o.PL,4)+' W','#3fb950','middle',13);
+  if(Math.abs(o.QL)>1e-9*o.S){arrow(s,px,oy,px,qy,'#f0883e',3); label(s,px+8,(oy+qy)/2,'Q = '+fE(o.QL,4)+' var','#f0883e',null,13);}
+  arrow(s,ox,oy,px,qy,'#58a6ff',3); label(s,(ox+px)/2-8,(oy+qy)/2+(o.QL>=0?-10:18),'S = '+fE(o.S,4)+' VA','#58a6ff','end',13);
+  const phi=Math.atan2(o.QL,o.PL), r=44;
+  if(Math.abs(phi)>1e-6){
+    const x1=ox+r*Math.cos(phi), y1=oy-r*Math.sin(phi);
+    s.appendChild(mk('path',{d:'M'+(ox+r)+' '+oy+' A'+r+' '+r+' 0 0 '+(phi>0?0:1)+' '+x1+' '+y1,fill:'none',stroke:'#e6edf3','stroke-width':1.4}));
+    label(s,ox+r+8,oy+(phi>0?-8:16),'φ = '+f2(phi*DEG,1)+'°','#e6edf3',null,12);
+  }
+  const kind=o.p.XL>1e-12?'지상 (유도성)':o.p.XL<-1e-12?'진상 (용량성)':'저항성 (pf = 1)';
+  $('trinote').innerHTML='S_L = V_L·I* = '+rect(o.SL,4)+' VA<br>pf = cos φ = P/S = R_L/|Z_L| = <b>'+f2(o.pf,4)+'</b> — '+kind;
+}
+
+/* ---------- 파형 ---------- */
+function drawWave(o){
+  const w=2*Math.PI*o.p.f, T=1/o.p.f, N=600, T2=2*T;
+  const s=$('wave'); s.innerHTML='';
+  const X0=60,X1=920,Y0=14,Y1=200, Yc=(Y0+Y1)/2;
+  const vsP=Math.SQRT2*o.p.V, vLP=Math.SQRT2*cabs(o.VL), iP=Math.SQRT2*cabs(o.I), kI=Math.max(vsP,vLP)/iP, ym=Math.max(vsP,vLP)*1.12;
+  const xt=t=>X0+t/T2*(X1-X0), yv=v=>Yc-v/ym*(Yc-Y0);
+  s.appendChild(mk('line',{x1:X0,y1:Yc,x2:X1,y2:Yc,stroke:'#4a5563'}));
+  const st=nice(ym,2);
+  for(let g=st;g<=ym;g+=st){for(const sg of [1,-1]){s.appendChild(mk('line',{x1:X0,y1:yv(sg*g),x2:X1,y2:yv(sg*g),stroke:'#222a34'})); label(s,X0-6,yv(sg*g)+4,sg*g,'#9aa7b4','end',11);}}
+  const path=(f)=>{let d='';for(let k=0;k<=N;k++){const t=T2*k/N; d+=(k?'L':'M')+xt(t).toFixed(1)+' '+yv(f(t)).toFixed(1);}return d;};
+  s.appendChild(mk('path',{d:path(t=>vsP*Math.cos(w*t)),fill:'none',stroke:'#58a6ff',opacity:.45,'stroke-width':1.8,'stroke-dasharray':'5 4'}));
+  s.appendChild(mk('path',{d:path(t=>vLP*Math.cos(w*t+carg(o.VL))),fill:'none',stroke:'#58a6ff','stroke-width':2.4}));
+  s.appendChild(mk('path',{d:path(t=>kI*iP*Math.cos(w*t+carg(o.I))),fill:'none',stroke:'#f0883e','stroke-width':2.4}));
+  axisT(s,X0,X1,Y1,T2); label(s,X0+6,Y0+10,'V',  '#9aa7b4',null,11);
+  label(s,X1,Y0+10,'i(t) × '+fE(kI,3)+'  (피크 '+fE(iP,3)+' A)','#f0883e','end',11.5);
+  /* 순시전력 */
+  const s2=$('pw'); s2.innerHTML='';
+  const Q0=14,Q1=170, pf=t=>Math.SQRT2*cabs(o.VL)*Math.cos(w*t+carg(o.VL))*Math.SQRT2*cabs(o.I)*Math.cos(w*t+carg(o.I));
+  let pmx=0,pmn=0; for(let k=0;k<=N;k++){const v=pf(T2*k/N); pmx=Math.max(pmx,v); pmn=Math.min(pmn,v);}
+  const span=(pmx-pmn)*1.12||1, top=pmx+0.06*(pmx-pmn||1), yp=v=>Q0+(top-v)/span*(Q1-Q0);
+  const dPw=t=>X0+t/T2*(X1-X0);
+  for(let g=Math.ceil(pmn/nice(span,3))*nice(span,3);g<=top;g+=nice(span,3)){s2.appendChild(mk('line',{x1:X0,y1:yp(g),x2:X1,y2:yp(g),stroke:Math.abs(g)<1e-12?'#4a5563':'#222a34'})); label(s2,X0-6,yp(g)+4,+g.toFixed(3),'#9aa7b4','end',11);}
+  if(pmn<-1e-9*Math.max(1,pmx)){let pts=dPw(0)+','+yp(0); for(let k=0;k<=N;k++){const t=T2*k/N; pts+=' '+dPw(t).toFixed(1)+','+yp(Math.min(0,pf(t))).toFixed(1);} pts+=' '+dPw(T2)+','+yp(0);
+    s2.appendChild(mk('polygon',{points:pts,fill:'rgba(248,81,73,.35)'}));}
+  let d='';for(let k=0;k<=N;k++){const t=T2*k/N; d+=(k?'L':'M')+dPw(t).toFixed(1)+' '+yp(pf(t)).toFixed(1);}
+  s2.appendChild(mk('path',{d,fill:'none',stroke:'#3fb950','stroke-width':2.4}));
+  s2.appendChild(mk('line',{x1:X0,y1:yp(o.PL),x2:X1,y2:yp(o.PL),stroke:'#e6edf3','stroke-width':1.6,'stroke-dasharray':'6 4'}));
+  label(s2,X1,yp(o.PL)-6,'평균 P = '+fE(o.PL,4)+' W','#e6edf3','end',12);
+  axisT(s2,X0,X1,Q1,T2); label(s2,X0+6,Q0+10,'W','#9aa7b4',null,11);
+}
+function axisT(s,X0,X1,Y,T2){
+  const u=T2>=1?[1,'s']:T2>=1e-3?[1e-3,'ms']:[1e-6,'µs'], half=T2/u[0], st=nice(half,6);
+  s.appendChild(mk('line',{x1:X0,y1:Y,x2:X1,y2:Y,stroke:'#2a323d'}));
+  for(let t=0;t<=half+1e-9;t+=st){const x=X0+t/half*(X1-X0); s.appendChild(mk('line',{x1:x,y1:Y,x2:x,y2:Y+5,stroke:'#2a323d'})); label(s,x,Y+18,+t.toFixed(4),'#9aa7b4','middle',11);}
+  label(s,X1,Y+32,'t ('+u[1]+')  · 2주기','#9aa7b4','end',11);
+}
+
+/* ---------- 곡선: P(R_L), η(R_L) / P(X_L) ---------- */
+function drawCurves(o){
+  const {V,Rs,Xs,RL,XL}=o.p;
+  /* (a) R_L 스윕 (로그축) */
+  let s=$('curveR'); s.innerHTML='';
+  const Rm=Math.hypot(Rs,Xs+XL), lo=Math.min(Rm,RL)/30, hi=Math.max(Rm,RL)*30, n=400;
+  const X0=58,X1=420,Y0=18,Y1=250, lx=r=>X0+(Math.log10(r)-Math.log10(lo))/(Math.log10(hi)-Math.log10(lo))*(X1-X0);
+  const pts=[]; let pm=0; for(let k=0;k<=n;k++){const r=lo*Math.pow(hi/lo,k/n), pv=Pof(V,Rs,Xs,r,XL); pts.push([r,pv]); pm=Math.max(pm,pv);}
+  const ymax=pm*1.12, yv=v=>Y1-v/ymax*(Y1-Y0), ye=e=>Y1-e*(Y1-Y0);
+  const st=nice(ymax,4);
+  for(let g=0;g<=ymax;g+=st){s.appendChild(mk('line',{x1:X0,y1:yv(g),x2:X1,y2:yv(g),stroke:'#222a34'})); label(s,X0-6,yv(g)+4,+g.toPrecision(3),'#9aa7b4','end',11);}
+  for(const e of [0,0.5,1]) label(s,X1+6,ye(e)+4,(e*100)+'%','#bc8cff',null,11);
+  let d='';pts.forEach((q,k)=>d+=(k?'L':'M')+lx(q[0]).toFixed(1)+' '+yv(q[1]).toFixed(1));
+  s.appendChild(mk('path',{d,fill:'none',stroke:'#58a6ff','stroke-width':2.4}));
+  d='';pts.forEach((q,k)=>d+=(k?'L':'M')+lx(q[0]).toFixed(1)+' '+ye(q[0]/(Rs+q[0])).toFixed(1));
+  s.appendChild(mk('path',{d,fill:'none',stroke:'#bc8cff','stroke-width':1.8,'stroke-dasharray':'5 4'}));
+  const Popt=Pof(V,Rs,Xs,Rm,XL);
+  s.appendChild(mk('line',{x1:lx(Rm),y1:Y0,x2:lx(Rm),y2:Y1,stroke:'#3fb950','stroke-dasharray':'4 4'}));
+  s.appendChild(mk('circle',{cx:lx(Rm),cy:yv(Popt),r:5,fill:'#3fb950'}));
+  label(s,lx(Rm)+8,yv(Popt)-8,'R_L* = |Z_s+jX_L| = '+fE(Rm,4)+' Ω','#3fb950',lx(Rm)>300?'end':'start',11.5);
+  s.appendChild(mk('circle',{cx:lx(RL),cy:yv(o.PL),r:5.5,fill:'#58a6ff'}));
+  label(s,lx(RL)+8,yv(o.PL)+16,'현재 '+fE(o.PL,3)+' W','#58a6ff',lx(RL)>300?'end':'start',11.5);
+  s.appendChild(mk('line',{x1:X0,y1:Y1,x2:X1,y2:Y1,stroke:'#2a323d'}));
+  const k0=Math.ceil(Math.log10(lo)-1e-9),k1=Math.floor(Math.log10(hi)+1e-9);
+  for(let k=k0;k<=k1;k++){const x=lx(Math.pow(10,k)); s.appendChild(mk('line',{x1:x,y1:Y1,x2:x,y2:Y1+5,stroke:'#2a323d'})); label(s,x,Y1+18,Math.pow(10,k),'#9aa7b4','middle',11);}
+  label(s,X1,Y1+36,'R_L (Ω, 로그)','#9aa7b4','end'); label(s,X0+4,Y0+10,'P_L (W)','#58a6ff',null,11); label(s,X1-4,Y0+10,'η','#bc8cff','end',11);
+  /* (b) X_L 스윕 (선형축) */
+  s=$('curveX'); s.innerHTML='';
+  const c=-Xs, h=Math.max(3*(Rs+RL),1.4*Math.abs(XL-c),1e-3), xl=c-h, xh=c+h, X0b=58,X1b=440;
+  const xx=x=>X0b+(x-xl)/(xh-xl)*(X1b-X0b);
+  const Pmx=Pof(V,Rs,Xs,RL,c), ymb=Pmx*1.12, yb=v=>Y1-v/ymb*(Y1-Y0), stb=nice(ymb,4);
+  for(let g=0;g<=ymb;g+=stb){s.appendChild(mk('line',{x1:X0b,y1:yb(g),x2:X1b,y2:yb(g),stroke:'#222a34'})); label(s,X0b-6,yb(g)+4,+g.toPrecision(3),'#9aa7b4','end',11);}
+  d='';for(let k=0;k<=n;k++){const x=xl+(xh-xl)*k/n; d+=(k?'L':'M')+xx(x).toFixed(1)+' '+yb(Pof(V,Rs,Xs,RL,x)).toFixed(1);}
+  s.appendChild(mk('path',{d,fill:'none',stroke:'#58a6ff','stroke-width':2.4}));
+  s.appendChild(mk('line',{x1:xx(c),y1:Y0,x2:xx(c),y2:Y1,stroke:'#3fb950','stroke-dasharray':'4 4'}));
+  s.appendChild(mk('circle',{cx:xx(c),cy:yb(Pmx),r:5,fill:'#3fb950'}));
+  label(s,xx(c)+8,yb(Pmx)-8,'X_L* = −X_s = '+fE(c,4)+' Ω','#3fb950',xx(c)>300?'end':'start',11.5);
+  s.appendChild(mk('circle',{cx:xx(XL),cy:yb(o.PL),r:5.5,fill:'#58a6ff'}));
+  label(s,xx(XL)+8,yb(o.PL)+16,'현재 '+fE(o.PL,3)+' W','#58a6ff',xx(XL)>300?'end':'start',11.5);
+  s.appendChild(mk('line',{x1:X0b,y1:Y1,x2:X1b,y2:Y1,stroke:'#2a323d'}));
+  const sx=nice(xh-xl,6);
+  for(let x=Math.ceil(xl/sx)*sx;x<=xh;x+=sx){const px=xx(x); s.appendChild(mk('line',{x1:px,y1:Y1,x2:px,y2:Y1+5,stroke:'#2a323d'})); label(s,px,Y1+18,+x.toPrecision(3),'#9aa7b4','middle',11);}
+  label(s,X1b,Y1+36,'X_L (Ω)','#9aa7b4','end'); label(s,X0b+4,Y0+10,'P_L (W)','#58a6ff',null,11);
+}
+
+/* ---------- 계산·표시 ---------- */
+function update(){
+  const p=P(); const o=solve(p); S=o;
+  $('eqXs').textContent=eqElem(p.Xs,p.f); $('eqXL').textContent=eqElem(p.XL,p.f);
+  const tolR=1e-6*Math.max(1,p.Rs), tolX=1e-6*Math.max(1,Math.abs(p.Xs));
+  const matchR=Math.abs(p.RL-p.Rs)<=tolR, matchX=Math.abs(p.XL+p.Xs)<=tolX;
+  let head,good=false;
+  if(matchR&&matchX){head='켤레정합 Z_L = Z_s* → P_L = P_max, 그러나 효율은 50%';good=true;}
+  else if(matchX) head='리액턴스는 상쇄(X_L = −X_s). 이제 R_L = R_s 로 맞추면 최대 — 현재 P_L은 P_max의 '+f2(o.PL/o.Pmax*100,1)+'%';
+  else if(Math.abs(p.RL-Math.hypot(p.Rs,p.Xs+p.XL))<=tolR*10) head='R_L은 X_L 고정 하의 최적이지만 X_L ≠ −X_s 라서 전체 최대는 아님 ('+f2(o.PL/o.Pmax*100,1)+'% of P_max)';
+  else head='정합 아님: P_L = P_max 의 '+f2(o.PL/o.Pmax*100,1)+'%';
+  $('status').innerHTML='<span class="pill'+(good?' good':'')+'">'+head+'</span>';
+  const th=carg(o.I);
+  const tiles=[
+    ['hi','전류 |I|',fE(cabs(o.I),4),'A rms, ∠ '+f2(th*DEG,2)+'°'],
+    ['hi','부하 유효전력 P_L',fE(o.PL,4),'W = I²R_L'],
+    ['','부하 무효전력 Q_L',fE(o.QL,4),'var = I²X_L'],
+    ['','피상전력 S_L',fE(o.S,4),'VA'],
+    ['','역률 pf',f2(o.pf,4),p.XL>1e-12?'지상':p.XL<-1e-12?'진상':'저항성'],
+    ['','효율 η = R_L/(R_s+R_L)',f2(o.eta*100,2),'%'],
+    ['hi','P_max = V²/(4R_s)',fE(o.Pmax,4),'W (켤레정합 시)'],
+    ['','P_L / P_max',f2(o.PL/o.Pmax*100,2),'%']];
+  $('vals').innerHTML=tiles.map(t=>'<div class="v '+t[0]+'"><div class="k">'+t[1]+'</div><div class="n">'+t[2]+'</div><div class="u">'+t[3]+'</div></div>').join('');
+  drawPhasor(o); drawTri(o); drawWave(o); drawCurves(o);
+  buildSteps(o); buildChecks(o);
+}
+
+function buildSteps(o){
+  const p=o.p, w=2*Math.PI*p.f, I2=Math.pow(cabs(o.I),2), Rm=Math.hypot(p.Rs,p.Xs+p.XL);
+  const L=[];
+  L.push('① 임피던스 Z = R + jX: &nbsp;Z_s = <b>'+rect(o.Zs,4)+'</b> Ω = '+polar(o.Zs,4)+' ('+eqElem(p.Xs,p.f)+'), &nbsp;Z_L = <b>'+rect(o.ZL,4)+'</b> Ω = '+polar(o.ZL,4)+' ('+eqElem(p.XL,p.f)+') &nbsp;@ f = '+fE(p.f,4)+' Hz, ω = '+fE(w,4)+' rad/s');
+  L.push('② 직렬 총임피던스 Z_t = Z_s + Z_L = <b>'+rect(o.Zt,4)+'</b> Ω = '+polar(o.Zt,4)+'<br>&nbsp;&nbsp;&nbsp;I = V_s/Z_t = '+fE(p.V,4)+'∠0° / ('+polar(o.Zt,4)+') = <b>'+polar(o.I,4)+'</b> A');
+  L.push('③ 전압: V_Zs = I·Z_s = <b>'+polar(o.VZs,4)+'</b> V, &nbsp;V_L = I·Z_L = <b>'+polar(o.VL,4)+'</b> V &nbsp;(= V_s·Z_L/Z_t 분압과 동일)<br>&nbsp;&nbsp;&nbsp;KVL: V_Zs + V_L = '+rect(cadd(o.VZs,o.VL),4)+' V = V_s → 페이저도의 삼각형이 닫힘');
+  L.push('④ 부하 복소전력 S_L = V_L·I* = <b>'+rect(o.SL,4)+'</b> VA → P = I²R_L = '+fE(I2,4)+' A² × '+fE(p.RL,4)+' Ω = <b>'+fE(o.PL,4)+'</b> W, &nbsp;Q = I²X_L = <b>'+fE(o.QL,4)+'</b> var, &nbsp;S = |V_L||I| = '+fE(o.S,4)+' VA<br>&nbsp;&nbsp;&nbsp;pf = cos φ = P/S = R_L/|Z_L| = <b>'+f2(o.pf,4)+'</b> (φ = ∠Z_L = '+f2(carg(o.ZL)*DEG,2)+'°)');
+  L.push('⑤ 전원이 내는 전력 P_src = Re(V_s I*) = I²(R_s+R_L) = <b>'+fE(o.Psrc,4)+'</b> W → 효율 η = P_L/P_src = R_L/(R_s+R_L) = <b>'+f2(o.eta*100,2)+'</b> %');
+  L.push('⑥ 최대전력전달: P_L(R_L,X_L) = V²R_L/((R_s+R_L)²+(X_s+X_L)²)<br>'+
+    '&nbsp;&nbsp;&nbsp;• X_L 고정이면 R_L* = |Z_s + jX_L| = √('+fE(p.Rs,4)+'²+'+fE(p.Xs+p.XL,4)+'²) = <b>'+fE(Rm,4)+'</b> Ω<br>'+
+    '&nbsp;&nbsp;&nbsp;• 리액턴스는 X_L = −X_s = <b>'+fE(-p.Xs,4)+'</b> Ω 로 상쇄 (Z_t가 순저항이 되어 전류 최대)<br>'+
+    '&nbsp;&nbsp;&nbsp;• 둘을 합치면 <b>Z_L = Z_s* = '+rect([p.Rs,-p.Xs],4)+'</b> Ω, &nbsp;P_max = V²/(4R_s) = '+fE(p.V,4)+'²/(4·'+fE(p.Rs,4)+') = <b>'+fE(o.Pmax,4)+'</b> W');
+  L.push('⑦ 현재 P_L = '+fE(o.PL,4)+' W = P_max의 <b>'+f2(o.PL/o.Pmax*100,2)+'</b> %. 켤레정합에서도 η = <b>50 %</b> — 정합은 최대 전력 조건이지 최대 효율 조건이 아닙니다.');
+  $('steps').innerHTML=L.join('<br>');
+}
+
+function golden(f,lo,hi,it){const g=(Math.sqrt(5)-1)/2; let a=lo,b=hi,c=b-g*(b-a),d=a+g*(b-a);
+  for(let k=0;k<(it||200);k++){ if(f(c)>f(d)){b=d;d=c;c=b-g*(b-a);} else {a=c;c=d;d=a+g*(b-a);} } return (a+b)/2;}
+
+function buildChecks(o){
+  const rows=[]; let all=true; const add=(k,v,ok)=>{rows.push([k,v,ok]); all=all&&ok;};
+  const p=o.p;
+  /* 1. 분압 V_L = V_s·Z_L/Z_t  vs  I·Z_L, 그리고 KVL 닫힘 */
+  const VLd=cdiv(cmul(o.Vs,o.ZL),o.Zt), e1=cabs(csub(VLd,o.VL))/cabs(o.VL), kvl=cabs(csub(o.Vs,cadd(o.VZs,o.VL)))/p.V;
+  add('분압 V_L = V_s·Z_L/Z_t vs I·Z_L, KVL 닫힘','상대오차 '+Math.max(e1,kvl).toExponential(1),e1<1e-12&&kvl<1e-12);
+  /* 2. Tellegen 전력 보존 */
+  const I2=Math.pow(cabs(o.I),2), eP=Math.abs(o.Ssrc[0]-I2*(p.Rs+p.RL)), eQ=Math.abs(o.Ssrc[1]-I2*(p.Xs+p.XL)), sc=Math.max(cabs(o.Ssrc),1e-30);
+  add('전력 보존: Re(V_s I*) = I²(R_s+R_L), Im(V_s I*) = I²(X_s+X_L)','오차 '+(Math.max(eP,eQ)/sc).toExponential(1),Math.max(eP,eQ)/sc<1e-9);
+  /* 3. 시간영역 적분: P = mean(v·i), Q = −mean(v(t)·i(t−T/4)) */
+  {const w=2*Math.PI*p.f,T=1/p.f,N=4000; let sp=0,sq=0;
+   const v=t=>Math.SQRT2*cabs(o.VL)*Math.cos(w*t+carg(o.VL)), i=t=>Math.SQRT2*cabs(o.I)*Math.cos(w*t+carg(o.I));
+   for(let k=0;k<N;k++){const t=T*k/N; sp+=v(t)*i(t); sq+=v(t)*i(t-T/4);}
+   const Pn=sp/N, Qn=-sq/N, sc3=Math.max(Math.abs(o.PL),Math.abs(o.QL),1e-30), e=Math.max(Math.abs(Pn-o.PL),Math.abs(Qn-o.QL))/sc3;
+   add('시간영역 수치적분: P = ⟨v·i⟩, Q = −⟨v(t)·i(t−T/4)⟩','P '+fE(Pn,5)+' / Q '+fE(Qn,5)+' (오차 '+e.toExponential(1)+')',e<1e-9);}
+  /* 4. 최대전력: 공식 없이 수치 탐색(황금분할) */
+  {let r=p.RL,x=p.XL;
+   for(let k=0;k<6;k++){x=golden(xx=>Pof(p.V,p.Rs,p.Xs,r,xx),-1e6,1e6,200); r=Math.exp(golden(u=>Pof(p.V,p.Rs,p.Xs,Math.exp(u),x),Math.log(1e-6),Math.log(1e6),200));}
+   const Pn=Pof(p.V,p.Rs,p.Xs,r,x), ok=Math.abs(r-p.Rs)<1e-4*p.Rs&&Math.abs(x+p.Xs)<1e-3*Math.max(1,Math.abs(p.Xs))&&Math.abs(Pn-o.Pmax)<1e-9*o.Pmax;
+   add('최대전력점 수치탐색 vs 켤레정합 (R_L*=R_s, X_L*=−X_s, P_max=V²/4R_s)','탐색 R_L='+fE(r,5)+', X_L='+fE(x,5)+', P='+fE(Pn,5),ok);}
+  /* 5. X_L 고정 시 R_L* = |Z_s+jX_L| */
+  {const rs=Math.exp(golden(u=>Pof(p.V,p.Rs,p.Xs,Math.exp(u),p.XL),Math.log(1e-6),Math.log(1e6),300)), cf=Math.hypot(p.Rs,p.Xs+p.XL);
+   add('X_L 고정 탐색: R_L* = |Z_s+jX_L|','탐색 '+fE(rs,5)+' vs 식 '+fE(cf,5),Math.abs(rs-cf)<1e-5*cf);}
+  /* 6. 효율 / 정합 한계 */
+  const e6=Math.abs(o.PL/o.Psrc-o.eta);
+  add('효율 η = P_L/P_src = R_L/(R_s+R_L), P_L ≤ P_max','η '+f2(o.eta*100,3)+'% / P_L/P_max '+f2(o.PL/o.Pmax*100,3)+'%',e6<1e-12&&o.PL<=o.Pmax*(1+1e-12));
+  let h=''; for(const [k,v,ok] of rows)
+    h+='<div class="chk"><span>'+k+'</span><span class="'+(ok?'ok':'bad')+'">'+v+(ok?' ✓ PASS':' ✗ FAIL')+'</span></div>';
+  h+='<div class="chk"><span><b>RESULT</b></span><span class="'+(all?'ok':'bad')+'" id="result">'+(all?'ALL PASS':'FAIL')+'</span></div>';
+  $('checks').innerHTML=h;
+}
+
+/* ---------- 프리셋 · 이벤트 ---------- */
+const PRESETS=[
+  ['예제 Z_s = 4+j3, R_L = 8',{V:100,f:60,Rs:4,Xs:3,RL:8,XL:0}],
+  ['용량성 부하 X_L = −10',{V:100,f:60,Rs:4,Xs:3,RL:6,XL:-10}],
+  ['50 Ω 전원 (RF) · R_L = 200',{V:10,f:1e6,Rs:50,Xs:0,RL:200,XL:0}],
+  ['▶ 켤레정합 적용 Z_L = Z_s*',null,()=>({RL:S.p.Rs,XL:-S.p.Xs})],
+  ['▶ X_L 고정, R_L만 최적',null,()=>({RL:Math.hypot(S.p.Rs,S.p.Xs+S.p.XL)})]
+];
+const IDS=['V','f','Rs','Xs','RL','XL'];
+function setVals(v){for(const k in v) $(k).value=v[k]; syncSliders();}
+function syncSliders(){const p=P(); $('RLs').value=Math.log10(p.RL); $('XLs').value=Math.max(-100,Math.min(100,p.XL));}
+PRESETS.forEach((pr,i)=>{const b=document.createElement('button'); b.textContent=pr[0]; if(!pr[1]) b.className='act';
+  b.onclick=()=>{ if(pr[1]){setVals(pr[1]);mark(i);} else {setVals(pr[2]());mark(-1);} update(); };
+  $('presets').appendChild(b);});
+function mark(i){[...$('presets').children].forEach((b,k)=>b.classList.toggle('on',k===i));}
+IDS.forEach(id=>{$(id).oninput=()=>{mark(-1);syncSliders();update();};
+  $(id).onchange=()=>{const p=P(); for(const k of IDS) $(k).value=p[k]; syncSliders(); update();};});
+$('RLs').oninput=()=>{$('RL').value=+Math.pow(10,parseFloat($('RLs').value)).toPrecision(4); mark(-1); update();};
+$('XLs').oninput=()=>{$('XL').value=parseFloat($('XLs').value); mark(-1); update();};
+mark(0); syncSliders(); update();
+</script>
+</body>
+</html>
