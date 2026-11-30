@@ -24,6 +24,7 @@
 | `eigen.html` | 선형대수 | 2×2 고유값·고유벡터, 단위원→타원, 복소 고유값 |
 | `gauss.html` | 전자장 | 가우스 법칙 — 점·선·평면·구 대칭, 풀이 과정 |
 | `em-wave.html` | 전자장 | 평면파 수직입사 반사·투과 — Γ·τ, 순간 전계, 정재파·SWR, 전력 R+T=1 |
+| `kmap.html` | 디지털공학 | 불대수 간소화 — 카르노맵, 주항, 최소 SOP/POS(무관항, NAND-NAND) |
 | `pipeline.html` | 컴퓨터구조 | 5단 파이프라인 RAW 해저드, 스톨·포워딩, CPI |
 | `ode.html` | 공학수학 | 1계 적분인자(공진), 2계 특성방정식·미정계수, RK4 대조 |
 | `index.html` | — | **첫 화면 = 교과 로드맵** (1~4학년 교과 계보, 과목별 대단원·문제 유형, 진로 6분기). 원래 서버 `/srv/tutor/index.html`에서 가져온 파일이다(현재는 레포가 기준이며 서버에 그대로 반영해 둠). 상단 `도구 모음` 버튼이 `tools.html`로 연결된다 |
@@ -53,6 +54,7 @@ python verify_gauss.py         # 플럭스 직접 적분=Q/ε₀·껍질 상쇄�
 python verify_phasor_match.py  # 메시 2×2·Tellegen·시간영역 P/Q 적분·소자법칙·수치탐색 최대전력
 python verify_transfer.py      # H(s) vs 임피던스·극점=eig(A)·RK4 vs 부분분수·Mp·BW=ω₀/Q·위상자
 python verify_em_wave.py       # BC 2×2 해 vs Γ·τ·포인팅 시간적분 R+T=1·시간영역 SWR·상반성
+python verify_digital.py       # QM·정확 최소커버 vs 3ⁿ 큐브·부분집합 전수탐색·SOP/POS 진리표
 python verify_pipeline.py      # 손계산 8케이스 스케줄·구조 항등식·해저드 원장부
 python verify_ohms_law.py      # MNA 노달 해석 vs 닫힌형·전력 삼경로·예제 4종 답
 python verify_maxwell.py       # 맥스웰 4종 수치 대조·쌍극자 ∮B·dA=0·I_d=I_cond·빛의 속도
@@ -108,5 +110,5 @@ curl -s -o /dev/null -w "%{http_code}\n" https://junuary-k.github.io/electronics
 ## 로드맵(`index.html`) 구조와 알려진 주의점
 
 - 로드맵은 `MODULES` 표(약 533행)로 단원마다 도구 링크를 연다. 링크는 **상대경로**(`mosfet.html` 등)라서 GitHub Pages와 서버 어디서든 같은 곳의 최신 도구가 열린다.
-- `MODULES`는 17개 도구를 모두 등록하고 있다. 단원 연결(`m:` 키, 단원당 도구 1개): `em-wave` → 전자장 4·전송및전파 3, `phasor-match` → 회로이론 4, `transfer` → 회로망해석 4·신호및시스템 3. **새 도구를 만들면 `tools.html` 카드와 함께 `MODULES` 등록과 맞는 단원의 `m:` 연결도 한다.**
+- `MODULES`는 18개 도구를 모두 등록하고 있다. 단원 연결(`m:` 키, 단원당 도구 1개): `em-wave` → 전자장 4·전송및전파 3, `phasor-match` → 회로이론 4, `transfer` → 회로망해석 4·신호및시스템 3, `kmap` → 디지털공학 1·2. **새 도구를 만들면 `tools.html` 카드와 함께 `MODULES` 등록과 맞는 단원의 `m:` 연결도 한다.**
 - 로드맵은 수식(`$…$`, 약 180곳)을 그리려고 로컬 `katex/` 폴더(KaTeX 0.16.22, MIT, 약 600 KB, `katex/NOTICE.txt`에 출처)를 쓴다. CDN은 쓰지 않는다. 도구 페이지에는 쓰지 않는다. 폴더가 없어도 페이지는 동작하지만 수식이 LaTeX 원문으로 보인다.

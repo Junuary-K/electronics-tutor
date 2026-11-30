@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>불대수 간소화 — 카르노맵, 주항, 최소 SOP/POS</title>
+<style>
+  :root{ --bg:#0f1216; --panel:#161b22; --line:#2a323d; --txt:#e6edf3; --dim:#9aa7b4;
+         --acc:#58a6ff; --warn:#f0883e; --ok:#3fb950; --red:#f85149; --pur:#bc8cff; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+       padding:16px 14px 40px;-webkit-text-size-adjust:100%}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .ttl{font-size:13px;font-weight:600;margin-bottom:8px}
+  .grid{display:grid;gap:9px}
+  .fld{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+  .fld label{display:block;font-size:11px;color:var(--dim);margin-bottom:2px}
+  .fld input,.fld select{width:100%;background:transparent;border:0;color:var(--txt);font:inherit;font-size:14px;outline:none;padding:0}
+  .fld select option{background:#161b22}
+  .presets{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+  button{background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:999px;
+         padding:5px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+  button:hover{border-color:var(--acc)} button.on{border-color:var(--acc);color:var(--acc)}
+  .result{background:var(--bg);border:1px solid var(--acc);border-radius:10px;padding:10px 12px;margin-bottom:8px;
+          font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;overflow-x:auto;white-space:nowrap}
+  .result .k{color:var(--dim);font-size:11.5px;display:block;font-family:inherit;margin-bottom:2px}
+  .pill{font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;border:1px solid var(--warn);color:var(--warn);
+        display:inline-block;margin-bottom:8px}
+  .pill.good{border-color:var(--ok);color:var(--ok)}
+  .chk{font-size:12.5px;display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+  .chk:last-child{border-bottom:0}
+  .ok{color:var(--ok)} .bad{color:var(--warn)}
+  .note{font-size:12.5px;color:var(--dim);margin-top:8px} .note b{color:var(--txt)}
+  svg{width:100%;height:auto;display:block;background:var(--bg);border-radius:8px}
+  .steps{font-size:12.5px;color:var(--dim);line-height:1.95;margin-top:6px} .steps b{color:var(--txt)}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+  table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+  th,td{padding:5px 8px;text-align:center;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:600;font-size:12px}
+  td.f{cursor:pointer;font-weight:700;user-select:none;min-width:48px}
+  td.f.v1{color:var(--ok)} td.f.v2{color:var(--pur)} td.f.v0{color:var(--dim)}
+  tr.sel td{background:rgba(88,166,255,.07)}
+  .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .pitab td,.pitab th{text-align:left}
+  code{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:12.5px}
+</style>
+<style id="tutor-nav-css">
+#tutor-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+#tutor-nav a{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;font-size:12.5px;line-height:1;
+  color:#9aa7b4;background:#161b22;border:1px solid #2a323d;border-radius:999px;text-decoration:none}
+#tutor-nav a:hover,#tutor-nav a:focus-visible{color:#e6edf3;border-color:#58a6ff;outline:none}
+</style>
+</head>
+<body>
+<!--tutor-nav-->
+<div id="tutor-nav"><a href="tools.html">← 도구 목록</a><a href="index.html">교과 로드맵</a></div>
+
+
+<h1>불대수 간소화 · 카르노맵</h1>
+<div class="sub">디지털공학 · 진리표 → 카르노맵 묶음 → 주항 → 필수 주항 → 최소 SOP / POS (무관항 X 포함)</div>
+
+<div class="card">
+  <div class="presets" id="presets"></div>
+  <div class="grid" style="grid-template-columns:1fr 2fr 2fr">
+    <div class="fld"><label>변수 개수</label>
+      <select id="nv"><option value="2">2 (A, B)</option><option value="3">3 (A, B, C)</option><option value="4" selected>4 (A, B, C, D)</option></select></div>
+    <div class="fld"><label>최소항 m (쉼표로 구분, 1인 칸)</label><input id="mi" type="text" inputmode="numeric" placeholder="예: 1,3,7,11,15"></div>
+    <div class="fld"><label>무관항 d (쉼표로 구분, X인 칸)</label><input id="di" type="text" inputmode="numeric" placeholder="예: 0,2,5"></div>
+  </div>
+  <div class="note" id="inmsg">진리표나 카르노맵의 칸을 누르면 <b>0 → 1 → X(무관)</b> 순서로 바뀝니다. A가 최상위 비트(MSB)입니다.</div>
+</div>
+
+<div class="card">
+  <div id="status"></div>
+  <div class="result" id="rSop"></div>
+  <div class="result" id="rPos" style="border-color:var(--pur)"></div>
+  <div class="result" id="rNand" style="border-color:var(--line)"></div>
+</div>
+
+<div class="two">
+  <div class="card">
+    <div class="ttl">진리표 — F 칸을 누르면 0 → 1 → X</div>
+    <table id="tt"></table>
+  </div>
+  <div class="card">
+    <div class="ttl">카르노맵 — 색 테두리 = 선택된 주항 (가장자리도 서로 인접)</div>
+    <svg id="km" viewBox="0 0 470 430"></svg>
+    <div class="note" id="kmleg"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="ttl">풀이 과정</div>
+  <div class="steps" id="steps"></div>
+</div>
+
+<div class="card">
+  <div class="ttl">모든 주항(prime implicant)과 선택</div>
+  <table class="pitab" id="pitab"></table>
+</div>
+
+<div class="card">
+  <div class="ttl">검산</div>
+  <div id="checks"></div>
+</div>
+
+<div class="card">
+  <div class="note" style="margin-top:0">
+    <b>모델의 한계:</b> 변수는 최대 4개, 2단 논리(AND-OR / OR-AND)만 다룹니다. 다단 논리·XOR 게이트 활용,
+    게이트 지연과 <b>정적 하자드</b>(글리치)는 고려하지 않습니다. 최소 해가 여러 개(동점)일 수 있고, 화면에는 그중 하나를 보여줍니다.
+    비용은 리터럴 수가 가장 적은 해, 같으면 항 수가 적은 해를 기준으로 합니다.
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const NAMES='ABCD', PRIME='′';
+
+/* =============== 논리 최소화 (verify_digital.py 와 같은 알고리즘) =============== */
+const pc=x=>{let c=0;while(x){c+=x&1;x>>=1;}return c;};
+const covers=(pi,x)=>((x&~pi[1])===pi[0]);
+const key=pi=>pi[0]+','+pi[1];
+const cmpPi=(a,b)=>a[0]-b[0]||a[1]-b[1];
+
+function qmPrimes(n,ones){
+  let terms=new Map(); ones.forEach(v=>terms.set(v+',0',[v,0]));
+  const primes=new Map();
+  while(terms.size){
+    const used=new Set(), nxt=new Map(), tl=[...terms.values()].sort(cmpPi);
+    for(let i=0;i<tl.length;i++) for(let j=i+1;j<tl.length;j++){
+      const [v1,m1]=tl[i],[v2,m2]=tl[j];
+      if(m1===m2){const d=v1^v2;
+        if(d&&(d&(d-1))===0&&!(d&m1)){const t=[v1&~d,m1|d]; nxt.set(key(t),t); used.add(key(tl[i])); used.add(key(tl[j]));}}
+    }
+    terms.forEach((t,k)=>{if(!used.has(k)) primes.set(k,t);});
+    terms=nxt;
+  }
+  return [...primes.values()].sort(cmpPi);
+}
+const lits=(pi,n)=>n-pc(pi[1]);
+
+/* 정확한 최소 커버: (리터럴 수, 항 수) 사전식 최소, 모든 최적해 수집 */
+function minCover(n,primes,care){
+  care=[...care].sort((a,b)=>a-b);
+  if(!care.length) return {cost:[0,0],sols:[[]]};
+  const prs=primes.filter(p=>care.some(x=>covers(p,x)));
+  let best=null; const sols=new Map();
+  const worse=(c,b)=>c[0]>b[0]||(c[0]===b[0]&&c[1]>b[1]);
+  const less=(c,b)=>c[0]<b[0]||(c[0]===b[0]&&c[1]<b[1]);
+  function rec(chosen,unc,cl,ct){
+    if(best&&worse([cl,ct],best)) return;
+    if(!unc.length){
+      const c=[cl,ct];
+      if(!best||less(c,best)){best=c;sols.clear();}
+      if(c[0]===best[0]&&c[1]===best[1]){const s=chosen.slice().sort(cmpPi); sols.set(s.map(key).join('|'),s);}
+      return;
+    }
+    let bx=unc[0],bn=1e9;
+    for(const m of unc){let k=0;for(const p of prs) if(covers(p,m)) k++; if(k<bn){bn=k;bx=m;}}
+    for(const p of prs) if(covers(p,bx)) rec(chosen.concat([p]),unc.filter(u=>!covers(p,u)),cl+lits(p,n),ct+1);
+  }
+  rec([],care,0,0);
+  const arr=[...sols.keys()].sort().map(k=>sols.get(k));
+  return {cost:best,sols:arr};
+}
+function minimize(n,ones,dcs){
+  const primes=qmPrimes(n,[...new Set([...ones,...dcs])]);
+  const r=minCover(n,primes,ones);
+  return {primes,cost:r.cost,sols:r.sols};
+}
+function posCover(n,ones,dcs){
+  const zeros=[]; for(let x=0;x<(1<<n);x++) if(!ones.includes(x)&&!dcs.includes(x)) zeros.push(x);
+  const r=minimize(n,zeros,dcs);
+  return {cost:r.cost,cover:r.sols[0],primes:r.primes,nsols:r.sols.length};
+}
+
+/* =============== 표기 =============== */
+function fmtTerm(pi,n){
+  if(pi[1]===(1<<n)-1) return '1';
+  let s='';
+  for(let i=0;i<n;i++){const b=1<<(n-1-i); if(!(pi[1]&b)) s+=NAMES[i]+((pi[0]&b)?'':PRIME);}
+  return s;
+}
+function sopStr(cover,n){return cover.length?cover.map(p=>fmtTerm(p,n)).join(' + '):'0';}
+/* F′ 의 곱항 → F 의 합항: 리터럴을 모두 반전해 OR 로 */
+function sumTerm(pi,n){
+  if(pi[1]===(1<<n)-1) return '0';
+  const l=[]; for(let i=0;i<n;i++){const b=1<<(n-1-i); if(!(pi[1]&b)) l.push(NAMES[i]+((pi[0]&b)?PRIME:''));}
+  return l.join(' + ');
+}
+function posStr(cover,n){
+  if(!cover.length) return '1';
+  const f=cover.map(p=>sumTerm(p,n));
+  if(f.length===1) return f[0].indexOf(' ')<0?f[0]:'('+f[0]+')';
+  return f.map(s=>'('+s+')').join('');
+}
+function nandStr(cover,n){
+  if(!cover.length) return '0';
+  if(cover.length===1&&cover[0][1]===(1<<n)-1) return '1';
+  const t=cover.map(p=>{const l=[]; for(let i=0;i<n;i++){const b=1<<(n-1-i); if(!(p[1]&b)) l.push(NAMES[i]+((p[0]&b)?'':PRIME));}
+    return l.length===1?'NAND('+l[0]+')':'NAND('+l.join(', ')+')';});
+  return t.length===1?'NAND('+t[0]+')':'NAND( '+t.join(', ')+' )';
+}
+/* 표시된 식 문자열을 다시 파싱해서 평가 (표기 오류 검출용, 커버 표현과 독립) */
+function evalLit(tok,x,n){const i=NAMES.indexOf(tok[0]); const bit=(x>>(n-1-i))&1; return tok.length>1?1-bit:bit;}
+function evalSopString(s,x,n){
+  if(s==='0') return 0; if(s==='1') return 1;
+  return s.split(' + ').some(term=>{if(term==='1') return true; const toks=term.match(/[ABCD]′?/g); return toks.every(t=>evalLit(t,x,n)===1);})?1:0;
+}
+function evalPosString(s,x,n){
+  if(s==='1') return 1; if(s==='0') return 0;
+  const facs=s.indexOf('(')<0?[s]:s.slice(1,-1).split(')(');
+  return facs.every(f=>f==='0'?false:f.split(' + ').some(t=>evalLit(t,x,n)===1))?1:0;
+}
+
+/* =============== 카르노맵 배치 (그레이 코드) =============== */
+function layoutOf(n){
+  const g=[0,1,3,2], bin=(v,w)=>w?v.toString(2).padStart(w,'0'):'';
+  let rows,cols,cb;
+  if(n===2){rows=[0,1];cols=[0,1];cb=1;}
+  else if(n===3){rows=[0,1];cols=g;cb=2;}
+  else {rows=g;cols=g;cb=2;}
+  const rw=Math.round(Math.log2(rows.length)), cw=cb;
+  return {R:rows.length,C:cols.length,rows,cols,cb,
+          cell:rows.map(r=>cols.map(c=>(r<<cb)|c)),
+          rowLab:rows.map(r=>bin(r,rw)),colLab:cols.map(c=>bin(c,cw)),
+          rowVars:NAMES.slice(0,rw),colVars:NAMES.slice(rw,n)};
+}
+
+/* =============== 상태 =============== */
+let N=4, VAL=new Array(16).fill(0), SEL=-1, CUR=null;
+const PALETTE=['#58a6ff','#3fb950','#f0883e','#bc8cff','#f85149','#22d3ee','#fbbf24','#f472b6'];
+const ones=()=>VAL.map((v,i)=>v===1?i:-1).filter(i=>i>=0);
+const dcs=()=>VAL.map((v,i)=>v===2?i:-1).filter(i=>i>=0);
+const cycle=i=>{VAL[i]=(VAL[i]+1)%3; syncInputs(); render();};
+
+function mk(tag,a){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in a)e.setAttribute(k,a[k]);return e;}
+function label(s,x,y,t,col,anc,size,wt){const e=mk('text',{x,y,fill:col||'#9aa7b4','font-size':size||12,'text-anchor':anc||'start'});if(wt)e.setAttribute('font-weight',wt);e.textContent=t;s.appendChild(e);}
+
+/* =============== 그리기 =============== */
+function drawKmap(cover){
+  const s=$('km'); s.innerHTML=''; const L=layoutOf(N);
+  const cs=84, ox=96, oy=70;
+  const colHead=L.colVars, rowHead=L.rowVars;      /* 이미 문자열 */
+  s.appendChild(mk('line',{x1:ox-70,y1:oy-48,x2:ox,y2:oy,stroke:'#2a323d'}));
+  label(s,ox-8,oy-34,colHead||'',  '#58a6ff','end',13,'700');
+  label(s,ox-64,oy-6,rowHead,'#58a6ff','start',13,'700');
+  for(let c=0;c<L.C;c++) label(s,ox+c*cs+cs/2,oy-10,L.colLab[c],'#9aa7b4','middle',13);
+  for(let r=0;r<L.R;r++) label(s,ox-12,oy+r*cs+cs/2+5,L.rowLab[r],'#9aa7b4','end',13);
+  for(let r=0;r<L.R;r++) for(let c=0;c<L.C;c++){
+    const m=L.cell[r][c], v=VAL[m], x=ox+c*cs, y=oy+r*cs;
+    const g=mk('g',{style:'cursor:pointer'}); g.addEventListener('click',()=>cycle(m));
+    g.appendChild(mk('rect',{x:x+1,y:y+1,width:cs-2,height:cs-2,rx:6,fill:v===1?'rgba(63,185,80,.16)':v===2?'rgba(188,140,255,.16)':'#12171d',stroke:'#2a323d'}));
+    const t=mk('text',{x:x+cs/2,y:y+cs/2+10,fill:v===1?'#3fb950':v===2?'#bc8cff':'#5b6675','font-size':30,'font-weight':'700','text-anchor':'middle'});
+    t.textContent=v===2?'X':v; g.appendChild(t);
+    const mt=mk('text',{x:x+7,y:y+16,fill:'#6b7788','font-size':11}); mt.textContent='m'+m; g.appendChild(mt);
+    s.appendChild(g);
+  }
+  /* 선택된 주항 테두리 (가장자리 연결은 선을 칸 끝까지 이어서 표시) */
+  cover.forEach((pi,k)=>{
+    const col=PALETTE[k%PALETTE.length], inset=5+(k%4)*4, inG=new Set();
+    for(let r=0;r<L.R;r++) for(let c=0;c<L.C;c++) if(covers(pi,L.cell[r][c])) inG.add(r+','+c);
+    const has=(r,c)=>inG.has(((r+L.R)%L.R)+','+((c+L.C)%L.C));
+    inG.forEach(k2=>{
+      const [r,c]=k2.split(',').map(Number), x=ox+c*cs, y=oy+r*cs, a=inset, w=cs;
+      const up=has(r-1,c)&&L.R>1, dn=has(r+1,c)&&L.R>1, lf=has(r,c-1)&&L.C>1, rt=has(r,c+1)&&L.C>1;
+      const ln=(x1,y1,x2,y2)=>s.appendChild(mk('line',{x1,y1,x2,y2,stroke:col,'stroke-width':3,'stroke-linecap':'round'}));
+      if(!up) ln(lf?x:x+a, y+a, rt?x+w:x+w-a, y+a);
+      if(!dn) ln(lf?x:x+a, y+w-a, rt?x+w:x+w-a, y+w-a);
+      if(!lf) ln(x+a, up?y:y+a, x+a, dn?y+w:y+w-a);
+      if(!rt) ln(x+w-a, up?y:y+a, x+w-a, dn?y+w:y+w-a);
+    });
+  });
+}
+
+function drawTable(cover){
+  const t=$('tt'); let h='<tr><th>m</th>'+NAMES.slice(0,N).split('').map(v=>'<th>'+v+'</th>').join('')+'<th>F</th></tr>';
+  for(let m=0;m<(1<<N);m++){
+    const bits=m.toString(2).padStart(N,'0').split('').map(b=>'<td>'+b+'</td>').join('');
+    h+='<tr><td>'+m+'</td>'+bits+'<td class="f v'+VAL[m]+'" data-m="'+m+'">'+(VAL[m]===2?'X':VAL[m])+'</td></tr>';
+  }
+  t.innerHTML=h;
+  t.querySelectorAll('td.f').forEach(td=>td.onclick=()=>cycle(+td.dataset.m));
+}
+
+/* =============== 렌더 · 풀이 · 검산 =============== */
+function render(){
+  const O=ones(), D=dcs(), n=N, M=minimize(n,O,D), cover=M.sols[0]||[], P=posCover(n,O,D);
+  CUR={O,D,n,M,cover,P};
+  const sop=sopStr(cover,n), pos=posStr(P.cover,n), fname='F('+NAMES.slice(0,n).split('').join(', ')+')';
+  const gates=c=>{const a=c.filter(p=>lits(p,n)>=2).length; return 'AND '+a+'개'+(c.length>=2?' + OR 1개':'');};
+  const better=M.cost[0]<P.cost[0]?'SOP':(M.cost[0]>P.cost[0]?'POS':'비슷함');
+  $('status').innerHTML='<span class="pill'+(M.sols.length===1?' good':'')+'">'+
+    (O.length===0?'F = 0 (상수)':O.length+D.length===(1<<n)&&O.length>0&&cover.length===1&&cover[0][1]===(1<<n)-1?'F = 1 (상수)':
+     '최소 SOP 리터럴 '+M.cost[0]+'개 · 항 '+M.cost[1]+'개'+(M.sols.length>1?' · 동점 최소해 '+M.sols.length+'개':''))+'</span>';
+  $('rSop').innerHTML='<span class="k">최소 SOP (합의 곱) — 1을 묶음</span>F = '+sop;
+  $('rPos').innerHTML='<span class="k">최소 POS (곱의 합) — 0을 묶고 반전 · 리터럴 '+P.cost[0]+'개 · 항 '+P.cost[1]+'개 · 더 간단: '+better+'</span>F = '+pos;
+  $('rNand').innerHTML='<span class="k">NAND-NAND 구현 (드모르간) — 2단 게이트 수는 AND-OR와 같음</span>F = '+nandStr(cover,n);
+  $('nv').value=n;
+  drawTable(cover); drawKmap(cover);
+  $('kmleg').innerHTML=cover.length?cover.map((p,k)=>'<span class="sw" style="background:'+PALETTE[k%PALETTE.length]+'"></span><b>'+fmtTerm(p,n)+'</b> ('+cellsOf(p,n,true)+')').join(' &nbsp; '):'묶을 1이 없습니다.';
+  buildSteps(); buildPiTable(); buildChecks();
+}
+function cellsOf(pi,n,mark){const a=[]; for(let x=0;x<(1<<n);x++) if(covers(pi,x)) a.push(VAL[x]===2&&mark?'('+x+')':''+x); return a.join(', ');}
+const isEss=(pi,primes,O)=>O.some(x=>covers(pi,x)&&primes.filter(q=>covers(q,x)).length===1);
+
+function buildSteps(){
+  const {O,D,n,M,cover,P}=CUR, primes=M.primes, L=[];
+  const nm=NAMES.slice(0,n).split('').join(', ');
+  L.push('① 함수: F('+nm+') = Σm('+(O.join(', ')||'∅')+')'+(D.length?' + d('+D.join(', ')+')':'')+' &nbsp;— 1이 <b>'+O.length+'</b>칸, 무관 X가 <b>'+D.length+'</b>칸, 0이 <b>'+((1<<n)-O.length-D.length)+'</b>칸');
+  L.push('② 카르노맵: 행·열을 <b>그레이 코드</b>(00→01→11→10)로 배열 → 이웃한 칸은 변수 <b>하나만</b> 달라서 묶으면 그 변수가 사라진다. 위·아래, 좌·우 <b>가장자리도 이웃</b>이다.');
+  if(!O.length){L.push('③ 1인 칸이 없으므로 <b>F = 0</b> (무관항만 있어도 묶을 필요가 없다).'); $('steps').innerHTML=L.join('<br>'); return;}
+  const care=primes.filter(p=>O.some(x=>covers(p,x)));
+  L.push('③ 주항(prime implicant) = 1과 X를 2<sup>k</sup>개 직사각형으로 <b>더 키울 수 없을 만큼</b> 묶은 것: '+
+    care.map(p=>'<b>'+fmtTerm(p,n)+'</b>['+cellsOf(p,n,true)+']').join(', ')+' &nbsp;(괄호 칸은 무관항 — 묶음에 써도 되지만 꼭 덮을 필요는 없다)');
+  const ess=care.filter(p=>isEss(p,primes,O));
+  L.push('④ 필수 주항: 어떤 1을 <b>혼자만</b> 덮는 주항 → '+(ess.length?ess.map(p=>{const x=O.find(x=>covers(p,x)&&primes.filter(q=>covers(q,x)).length===1);return '<b>'+fmtTerm(p,n)+'</b>(m'+x+' 때문)';}).join(', '):'없음 (모든 1을 둘 이상의 주항이 덮음)')+' → 반드시 선택');
+  const rest=O.filter(x=>!ess.some(p=>covers(p,x)));
+  L.push('⑤ 남은 1'+(rest.length?'('+rest.join(', ')+')':'')+' 덮기: '+(rest.length?'리터럴 수가 최소가 되도록 주항을 고른다 (정확 탐색).':'필수 주항만으로 모두 덮였다.')+
+    ' 선택: <b>'+cover.map(p=>fmtTerm(p,n)).join(', ')+'</b>'+(M.sols.length>1?' — 같은 비용의 최소해가 <b>'+M.sols.length+'</b>개 있다: '+M.sols.map(s=>sopStr(s,n)).join(' | '):''));
+  const andc=cover.filter(p=>lits(p,n)>=2).length;
+  L.push('⑥ 최소 SOP: <b>F = '+sopStr(cover,n)+'</b> &nbsp;→ 리터럴 <b>'+M.cost[0]+'</b>개, 항 <b>'+M.cost[1]+'</b>개 (AND '+andc+'개'+(cover.length>=2?' + OR 1개':'')+')');
+  L.push('⑦ NAND만으로: AND-OR의 각 게이트를 NAND로 바꾸고 드모르간으로 정리 → <b>F = '+nandStr(cover,n)+'</b>');
+  L.push('⑧ POS: 0인 칸을 묶어 F′의 최소 SOP를 구한 뒤 드모르간으로 반전 → <b>F = '+posStr(P.cover,n)+'</b> &nbsp;(리터럴 '+P.cost[0]+'개, 항 '+P.cost[1]+'개)');
+  $('steps').innerHTML=L.join('<br>');
+}
+
+function buildPiTable(){
+  const {O,n,M,cover}=CUR, primes=M.primes, chosen=new Set(cover.map(key));
+  let h='<tr><th>주항</th><th>묶는 칸 (괄호=X)</th><th>리터럴</th><th>필수</th><th>선택</th></tr>';
+  primes.forEach(p=>{
+    const useful=O.some(x=>covers(p,x)), ess=useful&&isEss(p,primes,O), ch=chosen.has(key(p));
+    const k=cover.findIndex(q=>key(q)===key(p));
+    h+='<tr><td>'+(ch?'<span class="sw" style="background:'+PALETTE[k%PALETTE.length]+'"></span>':'')+'<b>'+fmtTerm(p,n)+'</b></td><td>'+cellsOf(p,n,true)+'</td><td>'+lits(p,n)+'</td><td>'+(ess?'★':'')+'</td><td>'+(ch?'✓':useful?'':'<span style="color:var(--dim)">X만 덮음</span>')+'</td></tr>';
+  });
+  $('pitab').innerHTML=primes.length?h:'<tr><td>주항이 없습니다.</td></tr>';
+}
+
+function bruteMaximal(n,zeros){
+  const out=[], full=1<<n, all=[...Array(full).keys()], cubes=[];
+  for(let mask=0;mask<full;mask++) for(let val=0;val<full;val++){ if(val&mask) continue;
+    const cov=all.filter(x=>(x&~mask)===val); if(!cov.some(x=>zeros.has(x))) cubes.push({pi:[val,mask],cov:new Set(cov)}); }
+  const sub=(a,b)=>a.cov.size<b.cov.size&&[...a.cov].every(x=>b.cov.has(x));
+  cubes.forEach(c=>{if(!cubes.some(d=>sub(c,d))) out.push(c.pi);});
+  return out.sort(cmpPi);
+}
+function buildChecks(){
+  const {O,D,n,M,cover,P}=CUR, rows=[]; let all=true; const add=(k,v,ok)=>{rows.push([k,v,ok]);all=all&&ok;};
+  const zeros=new Set(); for(let x=0;x<(1<<n);x++) if(VAL[x]===0) zeros.add(x);
+  /* 1. 주항 전수 탐색: 3^n 큐브 중 0을 덮지 않는 극대 큐브 = QM 결과 */
+  const bf=bruteMaximal(n,zeros), same=bf.length===M.primes.length&&bf.every((p,i)=>key(p)===key(M.primes[i]));
+  add('주항: 3ⁿ 큐브 전수 탐색(극대 큐브) = 퀸–맥클러스키 결과','전수 '+bf.length+'개 / QM '+M.primes.length+'개',same);
+  /* 2. 표시된 SOP·POS 문자열을 다시 파싱해 모든 입력에서 평가 */
+  const sop=sopStr(cover,n), pos=posStr(P.cover,n); let eS=0,eP=0;
+  for(let x=0;x<(1<<n);x++){ if(VAL[x]===2) continue; const want=VAL[x]; if(evalSopString(sop,x,n)!==want) eS++; if(evalPosString(pos,x,n)!==want) eP++; }
+  add('표시된 SOP 식을 다시 읽어 모든 입력에서 평가 = 진리표 (X 제외)','불일치 '+eS+'개',eS===0);
+  add('표시된 POS 식을 다시 읽어 모든 입력에서 평가 = 진리표 (X 제외)','불일치 '+eP+'개',eP===0);
+  /* 3. 선택 항은 0을 덮지 않는 주항(더 못 키움) */
+  let imp=true,prime=true;
+  for(const p of cover){ for(const z of zeros) if(covers(p,z)) imp=false;
+    for(let i=0;i<n;i++){const b=1<<(n-1-i); if(!(p[1]&b)){const q=[p[0]&~b,p[1]|b]; if(![...zeros].some(z=>covers(q,z))) prime=false;}} }
+  add('선택한 모든 항이 0을 덮지 않고(함축항), 리터럴 하나를 빼면 0을 덮는다(주항)','함축항 '+(imp?'✓':'✗')+' 주항 '+(prime?'✓':'✗'),imp&&prime);
+  /* 4. 최소성: 주항 부분집합 전수 탐색 */
+  const prs=M.primes.filter(p=>O.some(x=>covers(p,x)));
+  if(O.length&&prs.length<=16){
+    let best=null,cnt=0; const care=O;
+    for(let s=1;s<(1<<prs.length);s++){
+      let l=0,t=0,ok=true; const sel=[]; for(let i=0;i<prs.length;i++) if(s>>i&1){sel.push(prs[i]);l+=lits(prs[i],n);t++;}
+      for(const x of care) if(!sel.some(p=>covers(p,x))){ok=false;break;}
+      if(!ok) continue;
+      if(!best||l<best[0]||(l===best[0]&&t<best[1])){best=[l,t];cnt=1;} else if(l===best[0]&&t===best[1]) cnt++;
+    }
+    add('최소성: 주항 부분집합 전수 탐색(2^'+prs.length+')의 최소 비용·최적해 수와 일치','전수 ('+best[0]+', '+best[1]+') ×'+cnt+' / 탐색 ('+M.cost[0]+', '+M.cost[1]+') ×'+M.sols.length,
+        best[0]===M.cost[0]&&best[1]===M.cost[1]&&cnt===M.sols.length);
+  } else if(!O.length) add('최소성','F = 0 이라 덮을 1이 없음',cover.length===0);
+  /* 5. 그레이 배치 */
+  const Lo=layoutOf(n); let okL=true; const seen=new Set();
+  for(let r=0;r<Lo.R;r++) for(let c=0;c<Lo.C;c++){ seen.add(Lo.cell[r][c]);
+    for(const [dr,dc] of [[0,1],[1,0]]){ if((dr&&Lo.R===1)||(dc&&Lo.C===1)) continue; const r2=(r+dr)%Lo.R,c2=(c+dc)%Lo.C; if(r2===r&&c2===c) continue;
+      if(pc(Lo.cell[r][c]^Lo.cell[r2][c2])!==1) okL=false; } }
+  add('카르노맵 배치: 모든 최소항이 한 번씩, 이웃(가장자리 포함)은 1비트만 다름','칸 '+seen.size+'/'+(1<<n),okL&&seen.size===(1<<n));
+  let h=''; for(const [k,v,ok] of rows) h+='<div class="chk"><span>'+k+'</span><span class="'+(ok?'ok':'bad')+'">'+v+(ok?' ✓ PASS':' ✗ FAIL')+'</span></div>';
+  h+='<div class="chk"><span><b>RESULT</b></span><span class="'+(all?'ok':'bad')+'" id="result">'+(all?'ALL PASS':'FAIL')+'</span></div>';
+  $('checks').innerHTML=h;
+}
+
+/* =============== 입력 · 프리셋 =============== */
+function parseList(str,max){
+  const out=[], bad=[]; (str||'').split(/[,\s]+/).filter(Boolean).forEach(t=>{const v=Number(t);
+    if(Number.isInteger(v)&&v>=0&&v<max) out.push(v); else bad.push(t);}); return {out:[...new Set(out)],bad};
+}
+function syncInputs(){ $('mi').value=ones().join(','); $('di').value=dcs().join(','); }
+function applyInputs(){
+  const max=1<<N, m=parseList($('mi').value,max), d=parseList($('di').value,max);
+  VAL=new Array(max).fill(0); m.out.forEach(x=>VAL[x]=1); const dup=d.out.filter(x=>VAL[x]===1); d.out.forEach(x=>{if(VAL[x]!==1) VAL[x]=2;});
+  const bad=m.bad.concat(d.bad), msgs=[];
+  if(bad.length) msgs.push('범위 밖/잘못된 값 무시: '+bad.join(', ')+' (0~'+(max-1)+' 정수만)');
+  if(dup.length) msgs.push('m과 d에 모두 있는 '+dup.join(', ')+'은(는) m(1)으로 처리');
+  $('inmsg').innerHTML=msgs.length?'<span class="bad">'+msgs.join(' · ')+'</span>':'진리표나 카르노맵의 칸을 누르면 <b>0 → 1 → X(무관)</b> 순서로 바뀝니다. A가 최상위 비트(MSB)입니다.';
+  render();
+}
+function setFunc(n,m,d){N=n; VAL=new Array(1<<n).fill(0); m.forEach(x=>VAL[x]=1); d.forEach(x=>VAL[x]=2); syncInputs(); $('inmsg').innerHTML='진리표나 카르노맵의 칸을 누르면 <b>0 → 1 → X(무관)</b> 순서로 바뀝니다. A가 최상위 비트(MSB)입니다.'; render();}
+const PRESETS=[
+  ['교재 예제 Σm(1,3,7,11,15)+d(0,2,5)',4,[1,3,7,11,15],[0,2,5]],
+  ['전가산기 올림수 C_out',3,[3,5,6,7],[]],
+  ['전가산기 합 S (간소화 안 됨)',3,[1,2,4,7],[]],
+  ['Σm(0,1,2,5,6,7,8,9,10,14)',4,[0,1,2,5,6,7,8,9,10,14],[]],
+  ['7세그먼트 a (BCD, 10~15 무관)',4,[0,2,3,5,6,7,8,9],[10,11,12,13,14,15]],
+  ['XOR 2변수',2,[1,2],[]]
+];
+PRESETS.forEach((p,i)=>{const b=document.createElement('button'); b.textContent=p[0]; b.onclick=()=>{setFunc(p[1],p[2],p[3]);mark(i);}; $('presets').appendChild(b);});
+function mark(i){[...$('presets').children].forEach((b,k)=>b.classList.toggle('on',k===i));}
+$('nv').onchange=()=>{const n=+$('nv').value; const keep=ones().filter(x=>x<(1<<n)), kd=dcs().filter(x=>x<(1<<n)); mark(-1); setFunc(n,keep,kd);};
+$('mi').onchange=()=>{mark(-1);applyInputs();}; $('di').onchange=()=>{mark(-1);applyInputs();};
+$('mi').oninput=()=>{mark(-1);}; $('di').oninput=()=>{mark(-1);};
+setFunc(...PRESETS[0].slice(1)); mark(0);
+</script>
+<script>/* 터치: 입력칸 테두리 박스 어디를 눌러도 입력칸이 포커스되도록 */
+document.addEventListener('click',function(e){var f=e.target.closest&&e.target.closest('.fld');
+  if(!f||e.target.closest('input,select,textarea,button,a'))return;
+  var c=f.querySelector('input:not([type=range]),select');
+  if(c&&!c.disabled){c.focus();if(c.select&&c.type==='number'){try{c.select();}catch(_){}}}});
+</script>
+</body>
+</html>
