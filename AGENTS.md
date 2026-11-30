@@ -86,18 +86,20 @@ git commit -m "..."
 git push
 ```
 
-## 서버(`lab.junuaryclaw.page`, `/srv/tutor`) 동기화
+## 서버(`lab.junuaryclaw.page`, `/srv/tutor`) 동기화 — 푸시하면 자동으로
 
-레포가 기준이다. 서버는 root 소유라 `sudo`가 필요하다. 바꾸기 전에 백업하고, 서버에만 있는 파일(`demo-*.html`, `midcheck*`, `verify-output.html`, `demo_*.mp4`)은 지우지 않는다(`--delete` 금지).
+**규칙: 레포를 푸시한 직후에는 사용자가 따로 시키지 않아도 항상 `./deploy-server.sh`를 실행해 서버를 레포와 똑같이 맞춘다.** 서버가 레포보다 뒤처진 채로 두지 않는다. (2026-11-30 사용자 지시)
 
-```bash
-tar czf ~/tutor-backup-$(date +%Y%m%d).tar.gz -C /srv tutor            # 1) 백업
-rsync -rcni --itemize-changes --include='*.html' --include='katex/***' --exclude='*' ./ /srv/tutor/   # 2) 드라이런
-sudo rsync -rc --chown=root:root --chmod=F664,D755 --include='*.html' --include='katex/***' --exclude='*' ./ /srv/tutor/   # 3) 적용
-sudo chmod 664 /srv/tutor/*.html /srv/tutor/katex/NOTICE.txt          # 4) 새 파일 권한 맞춤
-```
+`deploy-server.sh`가 하는 일(순서대로, 하나라도 실패하면 서버를 건드리지 않고 중단):
+1. `HEAD == origin/main`이고 작업 트리가 깨끗한지 확인 — 푸시하지 않은 작업은 서버에 올리지 않는다.
+2. `verify_*.py` 전부 통과 확인.
+3. 서버 전체를 `~/tutor-backup-<시각>.tar.gz`로 백업(최근 10개 유지).
+4. 드라이런으로 변경 예정 목록 출력 → `sudo rsync`로 `*.html`과 `katex/`만 반영(소유권 root, 권한 664).
+5. 서버 파일과 레포 파일 바이트 비교, 라이브 주소(`lab.junuaryclaw.page`)의 해시·HTTP 200 확인.
 
-적용 후 `curl https://lab.junuaryclaw.page/<파일>` 해시가 레포 파일과 같은지 확인한다. 서버의 `tools.html`은 레포 버전으로 대체되어 예전 '검증·기록' 카드(verify-output·midcheck·시연 영상 링크)가 없다 — 파일 자체는 서버에 남아 있다.
+주의: 서버는 root 소유라 쓰기에 `sudo`를 쓴다. 서버에만 있는 파일(`demo-*.html`, `midcheck*`, `verify-output.html`, `demo_*.mp4`)은 지우지 않는다(`--delete` 없음). 서버의 `tools.html`은 레포 버전이라 예전 '검증·기록' 카드는 없다(파일은 남아 있음). 되돌리려면 `sudo tar xzf ~/tutor-backup-<시각>.tar.gz -C /srv`.
+
+푸시 자체는 사용자의 승인을 받은 뒤에 한다(서버 동기화만 자동).
 
 ## 확인 방법 (배포 후)
 
