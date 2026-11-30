@@ -39,8 +39,17 @@
   .stp{padding:3px 0;border-bottom:1px dashed var(--line)} .stp:last-child{border-bottom:0}
   .stp .t{color:var(--dim);font-size:12px} .stp b{color:var(--acc)}
 </style>
+<style id="tutor-nav-css">
+#tutor-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+#tutor-nav a{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;font-size:12.5px;line-height:1;
+  color:#9aa7b4;background:#161b22;border:1px solid #2a323d;border-radius:999px;text-decoration:none}
+#tutor-nav a:hover,#tutor-nav a:focus-visible{color:#e6edf3;border-color:#58a6ff;outline:none}
+</style>
 </head>
 <body>
+<!--tutor-nav-->
+<div id="tutor-nav"><a href="tools.html">← 도구 목록</a><a href="index.html">교과 로드맵</a></div>
+
 
 <h1>MOSFET (n-channel) 동작 영역 · I-V · 채널 밴드</h1>
 <div class="sub">컷오프 / 선형 / 포화 판정 · 출력·전달 특성 · 핀치오프까지의 채널 에너지</div>
@@ -470,6 +479,12 @@ function render(){
 
 ['vgs','vds','vbs','vt0','gam','phi2','kn','wl','lam','rd','rl'].forEach(id=>$(id).addEventListener('input',render));
 render();
+</script>
+<script>/* 터치: 입력칸 테두리 박스 어디를 눌러도 입력칸이 포커스되도록 */
+document.addEventListener('click',function(e){var f=e.target.closest&&e.target.closest('.fld');
+  if(!f||e.target.closest('input,select,textarea,button,a'))return;
+  var c=f.querySelector('input:not([type=range]),select');
+  if(c&&!c.disabled){c.focus();if(c.select&&c.type==='number'){try{c.select();}catch(_){}}}});
 </script>
 </body>
 </html>

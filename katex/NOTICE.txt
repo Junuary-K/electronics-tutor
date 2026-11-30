@@ -1,0 +1,5 @@
+KaTeX 0.16.22 — https://katex.org
+Copyright (c) 2013-2020 Khan Academy and other contributors. MIT License.
+
+이 폴더는 교과 로드맵(index.html)의 수식 렌더링에만 쓰는 로컬 사본입니다 (CDN 미사용).
+도구 페이지(*.html)는 여전히 외부 라이브러리 없이 단일 파일로 동작합니다.

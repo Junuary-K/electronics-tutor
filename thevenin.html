@@ -42,8 +42,17 @@
   .eq{font-size:13px;color:var(--txt);background:var(--bg);border:1px solid var(--line);
       border-radius:8px;padding:8px 10px;margin-top:8px;font-variant-numeric:tabular-nums}
 </style>
+<style id="tutor-nav-css">
+#tutor-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+#tutor-nav a{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;font-size:12.5px;line-height:1;
+  color:#9aa7b4;background:#161b22;border:1px solid #2a323d;border-radius:999px;text-decoration:none}
+#tutor-nav a:hover,#tutor-nav a:focus-visible{color:#e6edf3;border-color:#58a6ff;outline:none}
+</style>
 </head>
 <body>
+<!--tutor-nav-->
+<div id="tutor-nav"><a href="tools.html">← 도구 목록</a><a href="index.html">교과 로드맵</a></div>
+
 
 <h1>테브난 / 노턴 등가 회로 · 단계별 축소</h1>
 <div class="sub">회로를 한 단계씩 쳐내면서 등가 회로까지 · 각 단계의 등가저항이 유지되는지 자동 확인</div>
@@ -544,6 +553,12 @@ document.getElementById('preset').addEventListener('change',e=>{
 });
 initVals(0);
 render();
+</script>
+<script>/* 터치: 입력칸 테두리 박스 어디를 눌러도 입력칸이 포커스되도록 */
+document.addEventListener('click',function(e){var f=e.target.closest&&e.target.closest('.fld');
+  if(!f||e.target.closest('input,select,textarea,button,a'))return;
+  var c=f.querySelector('input:not([type=range]),select');
+  if(c&&!c.disabled){c.focus();if(c.select&&c.type==='number'){try{c.select();}catch(_){}}}});
 </script>
 </body>
 </html>

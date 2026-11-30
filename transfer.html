@@ -42,8 +42,17 @@
   .legend{font-size:12px;color:var(--dim);margin-top:6px}
   .legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin:0 4px 0 10px;border-radius:2px}
 </style>
+<style id="tutor-nav-css">
+#tutor-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+#tutor-nav a{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;font-size:12.5px;line-height:1;
+  color:#9aa7b4;background:#161b22;border:1px solid #2a323d;border-radius:999px;text-decoration:none}
+#tutor-nav a:hover,#tutor-nav a:focus-visible{color:#e6edf3;border-color:#58a6ff;outline:none}
+</style>
 </head>
 <body>
+<!--tutor-nav-->
+<div id="tutor-nav"><a href="tools.html">← 도구 목록</a><a href="index.html">교과 로드맵</a></div>
+
 
 <h1>전달함수 H(s) = V_out(s)/V_in(s)</h1>
 <div class="sub">회로망해석 · 소자 임피던스 → 전압분배로 H(s) → 극점·영점 → 보드선도 → 스텝응답</div>
@@ -552,6 +561,12 @@ $('topo').onchange=()=>{mark(-1);sync();update();};
 ['R','L','C'].forEach(id=>{$(id).oninput=()=>{mark(-1);update();};
   $(id).onchange=()=>{const p=P();$('R').value=p.R;$('L').value=p.L*1e3;$('C').value=p.C*1e6;update();};});
 mark(2); sync(); update();
+</script>
+<script>/* 터치: 입력칸 테두리 박스 어디를 눌러도 입력칸이 포커스되도록 */
+document.addEventListener('click',function(e){var f=e.target.closest&&e.target.closest('.fld');
+  if(!f||e.target.closest('input,select,textarea,button,a'))return;
+  var c=f.querySelector('input:not([type=range]),select');
+  if(c&&!c.disabled){c.focus();if(c.select&&c.type==='number'){try{c.select();}catch(_){}}}});
 </script>
 </body>
 </html>
