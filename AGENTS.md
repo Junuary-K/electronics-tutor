@@ -26,7 +26,7 @@
 | `em-wave.html` | 전자장 | 평면파 수직입사 반사·투과 — Γ·τ, 순간 전계, 정재파·SWR, 전력 R+T=1 |
 | `pipeline.html` | 컴퓨터구조 | 5단 파이프라인 RAW 해저드, 스톨·포워딩, CPI |
 | `ode.html` | 공학수학 | 1계 적분인자(공진), 2계 특성방정식·미정계수, RK4 대조 |
-| `index.html` | — | **첫 화면 = 교과 로드맵** (1~4학년 교과 계보, 과목별 대단원·문제 유형, 진로 6분기). 서버 `/srv/tutor/index.html`에서 가져온 뒤 도구 링크를 상대경로로 바꾸고 신규 도구를 등록했으므로 서버 원본과 다르다. 상단 `도구 모음` 버튼이 `tools.html`로 연결된다 |
+| `index.html` | — | **첫 화면 = 교과 로드맵** (1~4학년 교과 계보, 과목별 대단원·문제 유형, 진로 6분기). 원래 서버 `/srv/tutor/index.html`에서 가져온 파일이다(현재는 레포가 기준이며 서버에 그대로 반영해 둠). 상단 `도구 모음` 버튼이 `tools.html`로 연결된다 |
 | `tools.html` | — | **도구 목록** (과목별 `<section>`). 맨 위에 로드맵 카드(→ `index.html`)가 있다. 새 도구는 해당 과목 섹션에 카드를 넣고, 새 과목이면 섹션과 상단 `<nav>` 칩(개수 포함)도 함께 추가한다 |
 
 ## 절대 규칙
@@ -84,6 +84,19 @@ git commit -m "..."
 git push
 ```
 
+## 서버(`lab.junuaryclaw.page`, `/srv/tutor`) 동기화
+
+레포가 기준이다. 서버는 root 소유라 `sudo`가 필요하다. 바꾸기 전에 백업하고, 서버에만 있는 파일(`demo-*.html`, `midcheck*`, `verify-output.html`, `demo_*.mp4`)은 지우지 않는다(`--delete` 금지).
+
+```bash
+tar czf ~/tutor-backup-$(date +%Y%m%d).tar.gz -C /srv tutor            # 1) 백업
+rsync -rcni --itemize-changes --include='*.html' --include='katex/***' --exclude='*' ./ /srv/tutor/   # 2) 드라이런
+sudo rsync -rc --chown=root:root --chmod=F664,D755 --include='*.html' --include='katex/***' --exclude='*' ./ /srv/tutor/   # 3) 적용
+sudo chmod 664 /srv/tutor/*.html /srv/tutor/katex/NOTICE.txt          # 4) 새 파일 권한 맞춤
+```
+
+적용 후 `curl https://lab.junuaryclaw.page/<파일>` 해시가 레포 파일과 같은지 확인한다. 서버의 `tools.html`은 레포 버전으로 대체되어 예전 '검증·기록' 카드(verify-output·midcheck·시연 영상 링크)가 없다 — 파일 자체는 서버에 남아 있다.
+
 ## 확인 방법 (배포 후)
 
 ```bash
@@ -94,6 +107,6 @@ curl -s -o /dev/null -w "%{http_code}\n" https://junuary-k.github.io/electronics
 
 ## 로드맵(`index.html`) 구조와 알려진 주의점
 
-- 로드맵은 `MODULES` 표(약 533행)로 단원마다 도구 링크를 연다. 링크는 **상대경로**(`mosfet.html` 등)라서 GitHub Pages에서는 이 레포의 최신 도구가 열린다. 서버(`lab.junuaryclaw.page`, `/srv/tutor`)에 이 `index.html`을 그대로 올리면 서버에 없는 `em-wave`·`phasor-match`·`transfer`는 404가 되고, 서버의 `mosfet`·`pmos-cmos`·`circuit-editor`는 이 레포보다 오래된 버전이다.
+- 로드맵은 `MODULES` 표(약 533행)로 단원마다 도구 링크를 연다. 링크는 **상대경로**(`mosfet.html` 등)라서 GitHub Pages와 서버 어디서든 같은 곳의 최신 도구가 열린다.
 - `MODULES`는 17개 도구를 모두 등록하고 있다. 단원 연결(`m:` 키, 단원당 도구 1개): `em-wave` → 전자장 4·전송및전파 3, `phasor-match` → 회로이론 4, `transfer` → 회로망해석 4·신호및시스템 3. **새 도구를 만들면 `tools.html` 카드와 함께 `MODULES` 등록과 맞는 단원의 `m:` 연결도 한다.**
 - 로드맵은 수식(`$…$`, 약 180곳)을 그리려고 로컬 `katex/` 폴더(KaTeX 0.16.22, MIT, 약 600 KB, `katex/NOTICE.txt`에 출처)를 쓴다. CDN은 쓰지 않는다. 도구 페이지에는 쓰지 않는다. 폴더가 없어도 페이지는 동작하지만 수식이 LaTeX 원문으로 보인다.
